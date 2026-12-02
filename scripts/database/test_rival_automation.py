@@ -859,4 +859,96 @@ class SqlTests(fixtures.SqlTests):
         try:self.assertFalse(php('apply',p2)['ok']);self.assertEqual(self.dump(),snapshot)
         finally:sql(self.db,'DROP TRIGGER reject_analysis_score')
 
+    def test_corrected_analysis_identity_python_php_parity_and_atomic_failure(self):
+        old=package(fixtures.sample()[0]);p=package(fixtures.corrected_sample())
+        load(self.db,old,apply=True);before=self.protected()
+        py=load(self.db,p,apply=True);expected=self.dump()
+        audit=sql(self.db,"SELECT action,entity_type,entity_id,details FROM audit_log WHERE action='analysis_entrant_identity_reconciled'")
+        self.clean();raw,public=national_fixture();import_package(self.db,build_package(raw,public),apply=True)
+        load(self.db,old,apply=True);snapshot=self.dump();before=self.protected()
+        dry=php('dry',p);self.assertTrue(dry['ok'],dry);self.assertEqual(dry['result']['identityReconciliations'],1)
+        self.assertEqual(self.dump(),snapshot)
+        # A failure after the identity update rolls back the mapping, timestamp and audit.
+        sql(self.db,"CREATE TRIGGER reject_analysis_score BEFORE INSERT ON analysis_game_scores FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='invented failure'")
+        try:
+            self.assertFalse(php('apply',p)['ok']);self.assertEqual(self.dump(),snapshot)
+            self.assertEqual(sql(self.db,"SELECT COUNT(*) FROM audit_log WHERE action='analysis_entrant_identity_reconciled'"),((0,),))
+        finally:sql(self.db,'DROP TRIGGER reject_analysis_score')
+        result=php('apply',p);self.assertTrue(result['ok'],result);self.assertEqual(result['result'],py)
+        self.assertEqual(self.dump(),expected)
+        self.assertEqual(sql(self.db,"SELECT action,entity_type,entity_id,details FROM audit_log WHERE action='analysis_entrant_identity_reconciled'"),audit)
+        self.assertEqual(php('apply',p)['result']['status'],'already_imported')
+        self.assertFalse(php('apply',old)['ok']);self.assertEqual(self.protected(),before)
+
+    def test_identity_guardrails_match_php_and_python(self):
+        old=package(fixtures.sample()[0]);load(self.db,old,apply=True);p=package(fixtures.corrected_sample())
+        def rejects():
+            snapshot=self.dump();protected=self.protected()
+            with self.assertRaises(ValueError):load(self.db,p,apply=True)
+            result=php('apply',p);self.assertFalse(result['ok']);self.assertEqual(result['reason'],'analysis_identity_conflict')
+            self.assertEqual(self.dump(),snapshot);self.assertEqual(self.protected(),protected)
+        cut=sql(self.db,'SELECT MIN(id) FROM cuts')[0][0]
+        sql(self.db,"INSERT INTO cut_events(cut_id,scope,event_id,tournament_name,event_name,event_date) VALUES (%s,'combined',777,'Inventado','Singles','2026-02-01')",(cut,))
+        rejects();sql(self.db,'DELETE FROM cut_events WHERE event_id=777')
+        sql(self.db,"UPDATE entrants SET synced_at='2026-10-05 06:00:00' WHERE id=7772")
+        rejects();sql(self.db,'UPDATE entrants SET synced_at=%s WHERE id=7772',(old['content']['entities']['entrants'][0]['synced_at'],))
+        sql(self.db,"UPDATE sets SET synced_at='2026-10-06 06:00:00' WHERE id=7777")
+        rejects();sql(self.db,'UPDATE sets SET synced_at=%s WHERE id=7777',(old['content']['entities']['sets'][0]['synced_at'],))
+        sql(self.db,'DELETE FROM analysis_context_players');sql(self.db,'DELETE FROM analysis_context_batches')
+        rejects()
+
+    def retry_analysis(self,job,apply=False):
+        args=['php',str(self.site/'ranking-worker.php'),'--retry-analysis-job='+str(job)]
+        if apply:args.append('--apply')
+        result=subprocess.run(args,text=True,capture_output=True,timeout=30)
+        self.assertEqual(result.stderr,'');return json.loads(result.stdout)
+
+    def test_failed_identity_job_review_and_audited_retry_preserve_checkpoint_and_resume(self):
+        protected=self.protected();public=(self.site/'data/public.json').read_bytes()
+        with self.serving() as host:
+            roster=auto.event_roster(Source([9]),1687524)
+            data,_=fixtures.sample();data['roster']=roster;data['capturedAt']='2026-10-14T06:00:00Z'
+            data['coverage']={'9':dict(nextPage=2,totalPages=2,complete=False)}
+            state=auto.merge_state(roster,None,[]);state['coverage']=copy.deepcopy(data['coverage']);state['pages']={}
+            initial=dict(operation='analysis_import',eventId=1687524,baseRevision=None,package=package(data),checkpoint=state)
+            host.deliver(initial);saved=host.inventory(roster)
+            data['capturedAt']='2026-10-15T06:00:00Z'
+            data['sets']['7777']['slots'][0]['entrant']['participants'][0]['player']['id']=2
+            extra=copy.deepcopy(data['sets']['7777']);extra['id']=8888
+            for g in extra['games']:g['id']+=10000
+            data['sets']['8888']=extra
+            data['coverage']={'9':dict(nextPage=3,totalPages=2,complete=True)}
+            state=copy.deepcopy(state);state['coverage']=copy.deepcopy(data['coverage'])
+            env=dict(operation='analysis_import',eventId=1687524,baseRevision=saved['revision'],package=package(data),checkpoint=state)
+            accepted=host.call(env);job=accepted['jobId']
+            sql(self.db,"UPDATE sync_jobs SET status='failed',requests_count=1,started_at='2026-10-15 06:00:01',finished_at='2026-10-15 06:00:02',error_code='analysis_identity_conflict' WHERE id=%s",(job,))
+            snapshot=self.dump();checkpoint=(self.private/'analysis-context/1687524.json').read_bytes()
+            with self.assertRaisesRegex(sender.SyncStopped,'analysis_failed_job_requires_review'):host.inventory(roster)
+            self.assertEqual(self.retry_analysis(job)['plan']['identityReconciliations'],1)
+            self.assertEqual(self.dump(),snapshot)
+            self.assertEqual(sql(self.db,'SELECT status FROM sync_jobs WHERE id=%s',(job,)),(('failed',),))
+            hash_=sql(self.db,'SELECT deduplication_key FROM sync_jobs WHERE id=%s',(job,))[0][0]
+            file=self.private/'ranking-inbox'/(hash_+'.json.gz');body=file.read_bytes()
+            file.write_bytes(b'corrupt invented envelope')
+            try:self.assertEqual(self.retry_analysis(job,True)['reason'],'transport_hash_invalid')
+            finally:file.write_bytes(body)
+            # Only the reviewed identity failure is eligible; another worker excludes maintenance.
+            sql(self.db,"UPDATE sync_jobs SET error_code='parity_failed' WHERE id=%s",(job,))
+            self.assertEqual(self.retry_analysis(job,True)['reason'],'retry_not_allowed')
+            sql(self.db,"UPDATE sync_jobs SET error_code='analysis_identity_conflict' WHERE id=%s",(job,))
+            sql(self.db,"SELECT GET_LOCK('smash-ranking-worker-v1',0)")
+            try:self.assertEqual(self.retry_analysis(job,True)['reason'],'worker_busy')
+            finally:sql(self.db,"SELECT RELEASE_LOCK('smash-ranking-worker-v1')")
+            self.assertEqual(self.retry_analysis(job,True)['status'],'queued')
+            self.assertEqual((self.private/'analysis-context/1687524.json').read_bytes(),checkpoint)
+            self.assertEqual(sql(self.db,"SELECT requests_count,error_code,finished_at FROM sync_jobs WHERE id=%s",(job,))[0][:2],(1,'analysis_identity_conflict'))
+            self.assertEqual(self.retry_analysis(job,True)['reason'],'retry_not_allowed')
+            self.worker();self.assertEqual(host.inventory(roster)['checkpoint']['coverage']['9']['nextPage'],3)
+            self.assertEqual(sql(self.db,'SELECT status,requests_count FROM sync_jobs WHERE id=%s',(job,)),(('succeeded',2),))
+            self.assertEqual(sql(self.db,"SELECT COUNT(*) FROM audit_log WHERE action='analysis_import_retry' AND entity_id=%s",(str(job),)),((1,),))
+            self.assertEqual(sql(self.db,'SELECT player_id FROM entrant_players WHERE entrant_id=7771'),((2,),))
+            host.deliver(env) # transport replay does not duplicate either audit action
+            self.assertEqual(sql(self.db,"SELECT COUNT(*) FROM audit_log WHERE action='analysis_entrant_identity_reconciled'"),((1,),))
+        self.assertEqual(self.protected(),protected);self.assertEqual((self.site/'data/public.json').read_bytes(),public)
+
 if __name__=='__main__':unittest.main(verbosity=2)

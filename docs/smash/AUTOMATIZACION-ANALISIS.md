@@ -1,5 +1,23 @@
 # Automatización del contexto de inscritos — Legends 7
 
+## Recuperación de identidades de análisis — 1/dic/2026
+
+El job 209 quedó failed con `analysis_identity_conflict`: una captura de noviembre traía un player ID diferente para el mismo entrant. La sonda de solo lectura [46773759335](https://github.com/Bucaro-19/rankingsmashbros/actions/runs/46773759335), una consulta e IDs solamente, confirmó que la identidad vigente de start.gg coincide con la tanda entrante. No se supone que una fusión de perfiles sea la causa: solo está comprobado el cambio de asociación.
+
+Python y PHP ahora permiten conciliar una asociación **exclusivamente de análisis** si la captura es estrictamente posterior a la última sincronización del entrant y a todos sus sets guardados, hay recibos de `analysis_context_batches` para esas filas del mismo evento fuente y temporada, y el evento no aparece en **ningún** `cut_events`. Sin esa procedencia, con un evento nacional, varios jugadores entrantes, relaciones estructurales incompatibles o una captura antigua, sigue fallando cerrado. No se cambian resultados, slots, games, puntos, mains ni instantáneas. La asociación y su fecha de sincronización se actualizan dentro de la misma transacción de importación; `audit_log.analysis_entrant_identity_reconciled` conserva los IDs anterior/nuevo, fechas y hash de origen. El informe añade el conteo `identityReconciliations`. Las nuevas capturas e importaciones mantienen los techos y no hacen llamadas adicionales a start.gg.
+
+Un job terminal **no** se reintenta automáticamente. Recuperación desde Terminal de cPanel, después de publicar el código probado y con orden del dueño:
+
+```sh
+php ~/rankingsmashbros.com/ranking-worker.php --retry-analysis-job=209
+# Solo si responde validated_no_writes y el plan corresponde a lo revisado:
+php ~/rankingsmashbros.com/ranking-worker.php --retry-analysis-job=209 --apply
+```
+
+El primer comando valida sin escribir SQL. El segundo obtiene el mismo bloqueo que el worker, comprueba job/kind/error, hash del gzip, paquete, autorización vigente, migración 007, checkpoint y progreso, vuelve a simular, y registra `audit_log.analysis_import_retry` antes de reencolar **el mismo** job. No borra el sobre ni cambia la revisión confirmada. Conserva intentos, error y fechas anteriores hasta que arranque el worker normal. La CLI no acepta errores terminales distintos, jobs en otro estado, paquetes cambiados ni checkpoints incompatibles; no existe una operación HTTP nueva. Después, el cron de cinco minutos importa y confirma el checkpoint por su circuito habitual. Verificar job succeeded, avance y hash público antes de lanzar una captura normal. No sustituir esto por UPDATE manual ni reiniciar la cobertura.
+
+Pruebas inventadas: dry-run sin mutaciones; conciliación y repetición sin duplicación; replay antiguo rechazado; prioridad nacional; ausencia de procedencia y fechas iguales/posteriores rechazadas; paridad Python/PHP tabla por tabla y auditoría; rollback de identidad/fecha/auditoría ante fallo posterior; recuperación de job con archivo/checkpoint originales; hash alterado, error diferente o worker ocupado impiden reencolar. Estado de CI y ejecución real en EN-CURSO.md.
+
 ## Fase 3: captura programada cada dos horas — propuesta del 6/nov/2026 GT
 
 El cron propuesto `37 */2 * * *` programa hasta 12 ejecuciones al día al minuto 37 UTC. Conserva `smash-gt-publication`, `cancel-in-progress: false`, el límite de 30 minutos por ejecución, las dos tandas y la fecha de expiración. Los retrasos de GitHub pueden reducir la frecuencia real.

@@ -57,14 +57,44 @@ function rc_ready(PDO $db): void {
     foreach(array_merge(array_keys(rc_columns()),['analysis_context_batches','analysis_context_players','analysis_game_scores']) as $table) sr_require(($engines[$table] ?? null)==='InnoDB','analysis_schema_invalid');
 }
 function rc_existing(PDO $db,string $table,array $ids,string $cols='id',string $key='id'): array {return sr_context_rows($db,$table,$cols,$ids,$key);}
+function rc_identity_changes(PDO $db,array $c): array {
+    // A shared entrant may be corrected by start.gg. National events always win;
+    // only strictly newer context with receipts for every existing set may reconcile.
+    $wanted=[];$present=[];$changes=[];$at=sr_at($c['capturedAt']);
+    foreach($c['entities']['entrant_players'] as $r)$wanted[$r['entrant_id']][]=$r['player_id'];
+    foreach(rc_existing($db,'entrant_players',array_keys($wanted),'entrant_id player_id','entrant_id') as $r)$present[(int)$r[0]][]=(int)$r[1];
+    ksort($present,SORT_NUMERIC);
+    foreach($present as $en=>$players) {
+        sort($players,SORT_NUMERIC);$incoming=$wanted[$en];sort($incoming,SORT_NUMERIC);
+        if($players===$incoming)continue;
+        sr_require(count($incoming)===1,'analysis_identity_conflict');
+        $eligible=sr_query($db,'SELECT en.synced_at FROM entrants en WHERE en.id=? AND en.synced_at<?
+          AND EXISTS (SELECT 1 FROM analysis_context_batches b WHERE b.captured_at=en.synced_at AND b.source_event_id=? AND b.season_year=?)
+          AND NOT EXISTS (SELECT 1 FROM cut_events ce WHERE ce.event_id=en.event_id)
+          AND NOT EXISTS (SELECT 1 FROM set_slots ss JOIN sets s ON s.id=ss.set_id WHERE ss.entrant_id=en.id AND
+            (s.synced_at>=? OR NOT EXISTS (SELECT 1 FROM analysis_context_batches b WHERE b.captured_at=s.synced_at AND b.source_event_id=? AND b.season_year=?)))',
+          [$en,$at,$c['sourceEventId'],$c['seasonYear'],$at,$c['sourceEventId'],$c['seasonYear']]);
+        sr_require(count($eligible)===1,'analysis_identity_conflict');
+        $changes[]=['entrantId'=>(int)$en,'previousPlayerIds'=>$players,'playerId'=>$incoming[0],'previousSyncedAt'=>$eligible[0][0]];
+    }
+    return $changes;
+}
+function rc_reconcile_identities(PDO $db,array $c,array $changes,string $hash): void {
+    foreach($changes as $change) {
+        sr_query($db,'DELETE FROM entrant_players WHERE entrant_id=?',[$change['entrantId']]);
+        sr_query($db,'UPDATE entrants SET synced_at=? WHERE id=?',[sr_at($c['capturedAt']),$change['entrantId']]);
+        $details=$change+['sourceHash'=>$hash,'sourceEventId'=>$c['sourceEventId'],'capturedAt'=>sr_at($c['capturedAt'])];
+        sr_query($db,'INSERT INTO audit_log(action,entity_type,entity_id,details) VALUES (?,?,?,?)',
+          ['analysis_entrant_identity_reconciled','entrant',(string)$change['entrantId'],sr_json((object)$details)]);
+    }
+}
 function rc_plan(PDO $db,array $c): array {
     $t=$c['entities'];$found=[];
     foreach(['events'=>'tournament_id','entrants'=>'event_id','sets'=>'event_id','games'=>'set_id'] as $table=>$field) {
         $found[$table]=array_column(rc_existing($db,$table,array_column($t[$table],'id'),'id '.$field),1,0);
         foreach($t[$table] as $r) sr_require(!isset($found[$table][$r['id']]) || (int)$found[$table][$r['id']]===$r[$field],'analysis_identity_conflict');
     }
-    $wanted=array_column($t['entrant_players'],'player_id','entrant_id');
-    foreach(rc_existing($db,'entrant_players',array_keys($wanted),'entrant_id player_id','entrant_id') as $r) sr_require(($wanted[$r[0]] ?? null)===(int)$r[1],'analysis_identity_conflict');
+    $changes=rc_identity_changes($db,$c);
     $slots=[];foreach($t['set_slots'] as $r) $slots[$r['set_id'].':'.$r['slot_index']]=[$r['event_id'],$r['entrant_id']];
     foreach(rc_existing($db,'set_slots',array_keys($found['sets']),'set_id slot_index event_id entrant_id','set_id') as $r) sr_require(($slots[$r[0].':'.$r[1]] ?? null)===[(int)$r[2],$r[3]===null?null:(int)$r[3]],'analysis_identity_conflict');
     $rows=$t;$selected=[];$games=[];
@@ -76,8 +106,8 @@ function rc_plan(PDO $db,array $c): array {
     $rows['game_selections']=array_values(array_filter($t['game_selections'],static fn($r)=>isset($games[$r['game_id']])));
     $scores=array_values(array_filter($c['gameScores'],static fn($r)=>isset($games[$r['game_id']])));
     $counts=['roots'=>count($c['rootPlayerIds']),'newRosterPlayers'=>count($c['rootPlayerIds'])-count(rc_existing($db,'players',$c['rootPlayerIds'])),
-        'newPlayers'=>count($t['players'])-count(rc_existing($db,'players',array_column($t['players'],'id'))),'newSets'=>count($selected),'existingSetsKept'=>count($t['sets'])-count($selected),'newGames'=>count($games),'newSelections'=>count($rows['game_selections'])];
-    return [$rows,$scores,$counts];
+        'newPlayers'=>count($t['players'])-count(rc_existing($db,'players',array_column($t['players'],'id'))),'newSets'=>count($selected),'existingSetsKept'=>count($t['sets'])-count($selected),'newGames'=>count($games),'newSelections'=>count($rows['game_selections']),'identityReconciliations'=>count($changes)];
+    return [$rows,$scores,$counts,$changes];
 }
 function rc_import(PDO $db,array $p,bool $apply=false,?int $authorizedUntil=null): array {
     $locked=false;
@@ -87,11 +117,15 @@ function rc_import(PDO $db,array $p,bool $apply=false,?int $authorizedUntil=null
         $db->exec('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE');if(!$apply)$db->exec('SET TRANSACTION READ ONLY');$db->beginTransaction();
         $ready=(bool)sr_query($db,"SELECT version FROM schema_migrations WHERE version='007_analysis_context'");
         if($ready)rc_ready($db);
-        [$rows,$scores,$counts]=rc_plan($db,$p['content']);$c=$p['content'];
+        [$rows,$scores,$counts,$changes]=rc_plan($db,$p['content']);$c=$p['content'];
         if(!$ready) {sr_require(!$apply,'analysis_migration_required');return ['status'=>'migration_required_no_writes']+$counts;}
         if(sr_query($db,'SELECT source_hash FROM analysis_context_batches WHERE source_hash=?',[$p['sha256']]))return ['status'=>'already_imported']+$counts;
         if(!$apply)return ['status'=>'validated_no_writes']+$counts;
-        foreach(rc_columns() as $table=>$columns)sr_insert($db,$table,$columns,$rows[$table],true);
+        if($changes)sr_require(sr_query($db,"SELECT ENGINE FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='audit_log'")===[['InnoDB']],'analysis_schema_invalid');
+        foreach(rc_columns() as $table=>$columns) {
+            if($table==='entrant_players')rc_reconcile_identities($db,$c,$changes,$p['sha256']);
+            sr_insert($db,$table,$columns,$rows[$table],true);
+        }
         sr_insert($db,'analysis_game_scores','game_id entrant1_score entrant2_score',$scores,true);
         sr_query($db,'INSERT INTO analysis_context_batches(source_hash,source_event_id,season_year,captured_at) VALUES (?,?,?,?)',[$p['sha256'],$c['sourceEventId'],$c['seasonYear'],sr_at($c['capturedAt'])]);
         foreach($c['rootPlayerIds'] as $pid)sr_query($db,'INSERT INTO analysis_context_players(player_id,season_year,source_hash) VALUES (?,?,?) ON DUPLICATE KEY UPDATE source_hash=VALUES(source_hash)',[$pid,$c['seasonYear'],$p['sha256']]);
