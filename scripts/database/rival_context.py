@@ -1,7 +1,8 @@
 """One-off analysis context: roster → bounded capture → validated SQL plan (default).
 
 Does not call the ranking importer, write cuts/ledgers/rankings or change eligibility.
-Existing identities/results/games are never replaced, including national context.
+National identities/results/games are never replaced. Newer analysis may reconcile
+an analysis-owned entrant identity, with provenance, freshness and an audit record.
 """
 import argparse
 from collections import defaultdict
@@ -108,12 +109,44 @@ def existing(db,table,ids,columns='id'):
     return out
 
 
+def identity_changes(db,c):
+    """Only newer, provably analysis-owned identities; never national events."""
+    wanted={}
+    for r in c['entities']['entrant_players']:
+        wanted.setdefault(r['entrant_id'],[]).append(r['player_id'])
+    present={}
+    for en,pid in existing(db,'entrant_players',list(wanted),'entrant_id,player_id'):
+        present.setdefault(en,[]).append(pid)
+    changes=[];at=instant(c['capturedAt'])
+    for en,players in sorted(present.items()):
+        players.sort();incoming=sorted(wanted[en])
+        if players==incoming:continue
+        require(len(incoming)==1,'Existing entrant identity conflict.')
+        eligible=sql(db,'''SELECT en.synced_at FROM entrants en WHERE en.id=%s AND en.synced_at<%s
+          AND EXISTS (SELECT 1 FROM analysis_context_batches b WHERE b.captured_at=en.synced_at AND b.source_event_id=%s AND b.season_year=%s)
+          AND NOT EXISTS (SELECT 1 FROM cut_events ce WHERE ce.event_id=en.event_id)
+          AND NOT EXISTS (SELECT 1 FROM set_slots ss JOIN sets s ON s.id=ss.set_id WHERE ss.entrant_id=en.id AND
+            (s.synced_at>=%s OR NOT EXISTS (SELECT 1 FROM analysis_context_batches b WHERE b.captured_at=s.synced_at AND b.source_event_id=%s AND b.season_year=%s)))''',
+          (en,at,c['sourceEventId'],c['seasonYear'],at,c['sourceEventId'],c['seasonYear']))
+        require(len(eligible)==1,'Existing entrant identity conflict.')
+        changes.append(dict(entrantId=en,previousPlayerIds=players,playerId=incoming[0],previousSyncedAt=instant(eligible[0][0].isoformat()+'Z')))
+    return changes
+
+
+def reconcile_identities(db,c,changes,source_hash):
+    for change in changes:
+        sql(db,'DELETE FROM entrant_players WHERE entrant_id=%s',(change['entrantId'],))
+        sql(db,'UPDATE entrants SET synced_at=%s WHERE id=%s',(instant(c['capturedAt']),change['entrantId']))
+        details=dict(change,sourceHash=source_hash,sourceEventId=c['sourceEventId'],capturedAt=instant(c['capturedAt']))
+        sql(db,'INSERT INTO audit_log(action,entity_type,entity_id,details) VALUES (%s,%s,%s,%s)',
+            ('analysis_entrant_identity_reconciled','entrant',str(change['entrantId']),canonical(details)))
+
+
 def plan(db,c):
     t=c['entities'];found={table:dict(existing(db,table,[r['id'] for r in t[table]],'id,'+field)) for table,field in [('events','tournament_id'),('entrants','event_id'),('sets','event_id'),('games','set_id')]}
     for table,field in [('events','tournament_id'),('entrants','event_id'),('sets','event_id'),('games','set_id')]:
         require(all(r['id'] not in found[table] or found[table][r['id']]==r[field] for r in t[table]),'Existing foreign relation conflict.')
-    wanted={r['entrant_id']:r['player_id'] for r in t['entrant_players']}
-    require(all(wanted.get(en)==pid for en,pid in existing(db,'entrant_players',list(wanted),'entrant_id,player_id')),'Existing entrant identity conflict.')
+    changes=identity_changes(db,c)
     expected={(r['set_id'],r['slot_index']):(r['event_id'],r['entrant_id']) for r in t['set_slots']}
     old=list(found['sets'])
     for start in range(0,len(old),500):
@@ -130,7 +163,7 @@ def plan(db,c):
     rows['games']=[r for r in t['games'] if r['id'] in newgames]
     rows['game_selections']=[r for r in t['game_selections'] if r['game_id'] in newgames]
     scores=[r for r in c['gameScores'] if r['game_id'] in newgames]
-    return rows,scores,dict(roots=len(c['rootPlayerIds']),newRosterPlayers=len(c['rootPlayerIds'])-len(existing(db,'players',c['rootPlayerIds'])),newPlayers=len(t['players'])-len(existing(db,'players',[r['id'] for r in t['players']])),newSets=len(selected),existingSetsKept=len(t['sets'])-len(selected),newGames=len(newgames),newSelections=len(rows['game_selections']))
+    return rows,scores,dict(roots=len(c['rootPlayerIds']),newRosterPlayers=len(c['rootPlayerIds'])-len(existing(db,'players',c['rootPlayerIds'])),newPlayers=len(t['players'])-len(existing(db,'players',[r['id'] for r in t['players']])),newSets=len(selected),existingSetsKept=len(t['sets'])-len(selected),newGames=len(newgames),newSelections=len(rows['game_selections']),identityReconciliations=len(changes)),changes
 
 
 def load(db,p,*,apply=False):
@@ -143,14 +176,16 @@ def load(db,p,*,apply=False):
         if ready:
             engines=dict(sql(db,"SELECT table_name,engine FROM information_schema.tables WHERE table_schema=DATABASE()"))
             require(all(engines.get(k)=='InnoDB' for k in ('analysis_context_batches','analysis_context_players','analysis_game_scores')),'Transactional context tables required.')
-        rows,scores,counts=plan(db,c)
+        rows,scores,counts,changes=plan(db,c)
         if not ready:
             require(not apply,'Migration 007 required; not applied by this tool.')
             return dict(status='migration_required_no_writes',**counts)
         if sql(db,'SELECT source_hash FROM analysis_context_batches WHERE source_hash=%s',(p['sha256'],)):
             return dict(status='already_imported',**counts)
         if not apply:return dict(status='validated_no_writes',**counts)
-        for table in COLUMNS:insert_rows(db,table,COLUMNS[table],rows[table],keep_existing=True)
+        for table in COLUMNS:
+            if table=='entrant_players':reconcile_identities(db,c,changes,p['sha256'])
+            insert_rows(db,table,COLUMNS[table],rows[table],keep_existing=True)
         insert_rows(db,'analysis_game_scores','game_id entrant1_score entrant2_score',scores,keep_existing=True)
         sql(db,'INSERT INTO analysis_context_batches(source_hash,source_event_id,season_year,captured_at) VALUES (%s,%s,%s,%s)',(p['sha256'],c['sourceEventId'],c['seasonYear'],instant(c['capturedAt'])))
         for pid in c['rootPlayerIds']:

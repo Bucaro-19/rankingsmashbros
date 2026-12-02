@@ -24,6 +24,18 @@ def sample():
     return data,public
 
 
+def corrected_sample():
+    """Same entrant, new source player ID, newer capture, plus one unseen set."""
+    data,_=sample();data['capturedAt']='2026-10-05T06:00:00Z'
+    player=dict(id=10,gamerTag='Identidad corregida inventada')
+    data['roster']['players']={'10':player};data['coverage']={'10':dict(nextPage=2,totalPages=1,complete=True)}
+    match=data['sets']['7777'];match['slots'][1]['entrant']['participants']=[dict(player=player)]
+    new=copy.deepcopy(match);new['id']=8888
+    for g in new['games']:g['id']+=10000
+    data['sets']['8888']=new
+    return data
+
+
 class Contracts(unittest.TestCase):
     def test_package_is_analysis_only_and_preserves_public(self):
         data,public=sample(); before=canonical(public);p=package(data);validate(json.loads(canonical(p)))
@@ -75,6 +87,7 @@ class SqlTests(unittest.TestCase):
         self.db=pymysql.connect(host='127.0.0.1',port=int(os.getenv('SMASH_SCHEMA_TEST_PORT','3306')),user='root',password=os.environ['SMASH_SCHEMA_TEST_PASSWORD'],database=db,autocommit=True,client_flag=CLIENT.MULTI_STATEMENTS)
         self.clean();raw,self.public=fixture();import_package(self.db,build_package(raw,self.public),apply=True)
     def clean(self):
+        sql(self.db,"DELETE FROM audit_log WHERE action IN ('analysis_entrant_identity_reconciled','analysis_import_retry')")
         sql(self.db,'DELETE FROM analysis_context_players');sql(self.db,'DELETE FROM analysis_context_batches');sql(self.db,'DELETE FROM analysis_game_scores')
         sql(self.db,'UPDATE rankings SET previous_cut_id=NULL')
         for t in ('game_selections','games','player_characters','rankings','cut_set_results','cut_events','cuts','set_slots','sets','entrant_players','entrants','events','tournaments','players'):sql(self.db,'DELETE FROM '+t)
@@ -143,5 +156,37 @@ class SqlTests(unittest.TestCase):
             self.assertEqual(load(self.db,p,apply=True)['status'],'already_imported')
             self.assertEqual(sql(self.db,'SELECT display_score FROM sets WHERE id=7777')[0][0],'Corrección posterior')
         finally:sql(self.db,'DELETE FROM users WHERE id=1')
+
+    def test_newer_analysis_identity_reconciles_atomically_and_old_replay_cannot_revert_it(self):
+        old=package(sample()[0]);load(self.db,old,apply=True);before=self.protected()
+        games=sql(self.db,'SELECT * FROM games WHERE set_id=7777 ORDER BY id')
+        p=package(corrected_sample());marker=sql(self.db,'SELECT COUNT(*) FROM audit_log')[0][0]
+        self.assertEqual(load(self.db,p)['identityReconciliations'],1)
+        self.assertEqual(sql(self.db,'SELECT player_id FROM entrant_players WHERE entrant_id=7772'),((9,),))
+        self.assertEqual(sql(self.db,'SELECT COUNT(*) FROM audit_log')[0][0],marker)
+        self.assertEqual(load(self.db,p,apply=True)['identityReconciliations'],1)
+        self.assertEqual(sql(self.db,'SELECT player_id FROM entrant_players WHERE entrant_id=7772'),((10,),))
+        self.assertEqual(sql(self.db,'SELECT * FROM games WHERE set_id=7777 ORDER BY id'),games)
+        self.assertEqual(sql(self.db,'SELECT COUNT(*) FROM audit_log')[0][0],marker+1)
+        self.assertEqual(load(self.db,p,apply=True)['status'],'already_imported')
+        with self.assertRaises(ValueError):load(self.db,old,apply=True)
+        self.assertEqual(self.protected(),before)
+
+    def test_analysis_identity_requires_provenance_freshness_and_no_national_event(self):
+        old=package(sample()[0]);load(self.db,old,apply=True);p=package(corrected_sample())
+        # Even a context-owned entrant in a national event is protected.
+        cut=sql(self.db,'SELECT MIN(id) FROM cuts')[0][0]
+        sql(self.db,"INSERT INTO cut_events(cut_id,scope,event_id,tournament_name,event_name,event_date) VALUES (%s,'combined',777,'Inventado','Singles','2026-02-01')",(cut,))
+        try:
+            with self.assertRaises(ValueError):load(self.db,p,apply=True)
+        finally:sql(self.db,"DELETE FROM cut_events WHERE event_id=777")
+        # Newer existing set context cannot be overwritten by a stale batch.
+        sql(self.db,"UPDATE sets SET synced_at='2026-10-06 06:00:00' WHERE id=7777")
+        with self.assertRaises(ValueError):load(self.db,p,apply=True)
+        sql(self.db,'UPDATE sets SET synced_at=%s WHERE id=7777',(old['content']['entities']['sets'][0]['synced_at'],))
+        # No receipt means no proof the identity belongs exclusively to analysis.
+        sql(self.db,'DELETE FROM analysis_context_players');sql(self.db,'DELETE FROM analysis_context_batches')
+        with self.assertRaises(ValueError):load(self.db,p,apply=True)
+        self.assertEqual(sql(self.db,'SELECT player_id FROM entrant_players WHERE entrant_id=7772'),((9,),))
 
 if __name__=='__main__':unittest.main(verbosity=2)

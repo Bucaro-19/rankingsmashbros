@@ -136,3 +136,37 @@ function rc_process(PDO $db,array $config,string $body,string $hash,int $now): a
     rc_import($db,$p,true,strtotime(RC_UNTIL));$again=rc_import($db,$p,true,strtotime(RC_UNTIL));sr_require($again['status']==='already_imported','parity_failed');
     sr_require(rename($candidate,$active),'inbox_unavailable');return $candidateData['lastResult'];
 }
+
+// CLI maintenance only: validate the original failed envelope before an explicit,
+// audited requeue. Keep the job, package and confirmed checkpoint; never recapture.
+function rc_retry(PDO $db,array $config,int $id,bool $apply,int $now): array {
+    $lock='smash-ranking-worker-v1';
+    sr_require((int)sr_query($db,'SELECT GET_LOCK(?,0)',[$lock])[0][0]===1,'worker_busy');
+    try {
+        $rows=sr_query($db,"SELECT deduplication_key,status,error_code,requests_count,started_at,finished_at FROM sync_jobs WHERE id=? AND kind='player_history'",[$id]);
+        sr_require(count($rows)===1,'job_not_found');$row=$rows[0];$hash=$row[0];
+        sr_require(is_string($hash) && preg_match('/^[a-f0-9]{64}$/D',$hash)===1,'job_invalid');
+        sr_require($row[1]==='failed' && $row[2]==='analysis_identity_conflict','retry_not_allowed');
+        $path=$config['private'].'/ranking-inbox/'.$hash.'.json.gz';
+        sr_require(realpath(dirname($path))===dirname($path) && is_file($path) && !is_link($path) && filesize($path)<=SR_COMPRESSED_MAX,'package_missing');
+        $body=file_get_contents($path);sr_require(hash_equals($hash,hash('sha256',$body)),'transport_hash_invalid');
+        $v=rc_envelope($body);$p=rc_validate_envelope($v);rc_policy(sr_id($v['eventId']),$now);rc_ready($db);
+        $saved=rc_checkpoint($config,$v['eventId']);
+        sr_require($saved['revision']===$v['baseRevision'],'analysis_checkpoint_conflict');rc_progress($saved,$v);
+        $plan=rc_import($db,$p);sr_require($plan['status']==='validated_no_writes','retry_not_allowed');
+        $report=['jobId'=>$id,'transportSha256'=>$hash,'plan'=>$plan];
+        if(!$apply)return ['status'=>'validated_no_writes']+$report;
+        sr_require(sr_query($db,"SELECT ENGINE FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='audit_log'")===[['InnoDB']],'analysis_schema_invalid');
+        // Recheck expiry at the mutation boundary; the worker checks it again later.
+        rc_policy($v['eventId'],time());$db->beginTransaction();
+        $details=['previousError'=>$row[2],'previousAttempts'=>(int)$row[3],'previousStartedAt'=>$row[4],'previousFinishedAt'=>$row[5],
+            'transportSha256'=>$hash,'sourceHash'=>$p['sha256'],'baseRevision'=>$v['baseRevision'],'sourceEventId'=>$v['eventId'],'plan'=>$plan];
+        sr_query($db,'INSERT INTO audit_log(action,entity_type,entity_id,details) VALUES (?,?,?,?)',
+          ['analysis_import_retry','sync_job',(string)$id,sr_json((object)$details)]);
+        $q=$db->prepare("UPDATE sync_jobs SET status='queued',next_attempt_at=NULL WHERE id=? AND kind='player_history' AND status='failed' AND error_code='analysis_identity_conflict' AND deduplication_key=?");
+        $q->execute([$id,$hash]);sr_require($q->rowCount()===1,'retry_conflict');
+        $db->commit();return ['status'=>'queued']+$report;
+    } finally {
+        if($db->inTransaction())$db->rollBack();sr_query($db,'SELECT RELEASE_LOCK(?)',[$lock]);
+    }
+}
