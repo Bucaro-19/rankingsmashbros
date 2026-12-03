@@ -21,10 +21,12 @@
   <meta name="twitter:image" content="https://rankingsmashbros.com/assets/smash-gt-social.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;800;900&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./arena.css?v=20261009-marca">
+  <link rel="stylesheet" href="./arena.css?v=20261203-agenda">
+  <link rel="preload" href="./data/agenda.json" as="fetch" crossorigin>
+  <link rel="stylesheet" href="./agenda-franja.css?v=20261203">
   <link rel="stylesheet" href="./instagram.css?v=20261027-1">
   <script src="./instagram.js?v=20261027-1" defer></script>
-  <script src="./characters.js?v=20261006-design2" defer></script><script src="./app.js?v=20261027-local1" defer></script><script src="./cabecera.js?v=20261009-1" defer></script><script src="./torneos-model.js?v=20261009-2" defer></script><script src="./proximo.js?v=20261027-1" defer></script><script src="./visita.js?v=20261007" data-page="inicio" defer></script>
+  <script src="./characters.js?v=20261006-design2" defer></script><script src="./app.js?v=20261027-local1" defer></script><script src="./cabecera.js?v=20261009-1" defer></script><script src="./torneos-model.js?v=20261009-2" defer></script><script src="./agenda-franja.js?v=20261203" defer></script><script src="./visita.js?v=20261007" data-page="inicio" defer></script>
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -66,7 +68,15 @@
       </div>
       <button id="hero-player" class="hero-player" type="button" disabled aria-label="Ver al líder del ranking"><span class="hero-rank" aria-hidden="true">1</span><span id="hero-art" class="hero-art"></span><span class="hero-caption"><span class="hero-tag"><small>Líder de esta vista · piloto</small><strong id="hero-tag">Cargando…</strong></span><span class="hero-points"><b id="hero-points">—</b> PTS</span></span></button>
     </section>
-    <section id="proximo-torneo" class="next-tournament" aria-labelledby="next-title" hidden></section>
+    <section id="agenda" class="ag-band" aria-labelledby="ag-title">
+      <div class="ag-inner">
+        <div class="ag-head">
+          <h2 class="ag-title" id="ag-title"><span class="ag-kicker">Agenda</span><span class="ag-h">Próximos torneos</span></h2>
+          <a class="ag-all" href="./torneos.html">Ver agenda →</a>
+        </div>
+        <p class="ag-empty">Consulta las próximas fechas en la agenda.</p>
+      </div>
+    </section>
     <section id="ranking" class="gt-ranking" aria-labelledby="scene-title">
       <div class="ranking-heading"><h2 id="scene-title">Player<span>select.</span></h2><div class="ranking-controls"><div class="scope-buttons" role="group" aria-label="Alcance del ranking"><button id="scope-local" type="button" aria-pressed="true" disabled>Solo Guatemala</button><button id="scope-combined" type="button" aria-pressed="false" disabled>+ Internacional</button></div><label class="gt-search"><span class="sr-only">Buscar jugador en toda la clasificación</span><input id="search" type="search" placeholder="Busca tu tag…" autocomplete="off"></label></div></div>
       <div class="cut-status"><div><strong id="data-status">Cargando ranking…</strong><p id="updated">Consultando el último corte disponible.</p></div><button id="refresh" type="button">Actualizar ↻</button></div>

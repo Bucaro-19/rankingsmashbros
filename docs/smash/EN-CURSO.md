@@ -1,5 +1,13 @@
 # Cuentas, ranking e historial — 7 de octubre de 2026, Guatemala
 
+## Agenda animada en la portada — 3/dic/2026 GT
+
+Rama `feat/agenda-portada-animada` desde `main b26a4cb`. El paquete de Claude Design y su prompt están en `design_handoff_rsb_portada_agenda_animada/`, ignorados por Git. La franja sustituye «Próximo torneo» entre el hero y Player Select. El fondo ocupa toda la pantalla y el contenido usa el ancho de Player Select para compartir sus bordes. En móvil aparece el destacado y la cantidad restante. Los SVG vienen de la variante elegida del handoff.
+
+La fuente sigue siendo `data/agenda.json`, la captura pública de start.gg que lee Torneos. La portada usa `TorneosModel` para validar fechas y enlaces, mostrar horas de Guatemala e identificar los presenciales de singles que pueden contar. Muestra hasta tres anuncios y enlaza al detalle en `torneos.html#slug`. Una inscripción cerrada, vencida, desconocida o con captura atrasada queda sin enlace directo de inscripción. Si falla la lectura, queda el acceso a la agenda. El CSS reserva altura en escritorio y el navegador pide la agenda al cargar el HTML. El fondo se pausa fuera de pantalla y respeta movimiento reducido.
+
+Validación local con la copia pública del 2/dic. Chrome comprobó 0–3 torneos a 375, 1440 y 1920 px. No hubo desborde horizontal, cada enlace visible recibió foco de 3 px y midió al menos 44 px de alto, y se hizo una sola solicitud de agenda por carga. Lighthouse de escritorio midió CLS de 0,051 antes y 0,012 después. Accesibilidad 92 en ambas versiones, con los mismos hallazgos de la portada y ninguno en la franja. Pruebas locales en copia limpia 128 Python y 28 Node de portada y agenda. Los nuevos archivos están en la lista de publicación. Rama para revisión, sin publicar todavía.
+
 ## Legends 7: reparación y recuperación — 1/dic/2026 GT (Codex)
 
 **Publicado y recuperado:** [PR #143](https://github.com/Bucaro-19/rankingsmashbros/pull/143), head `94a4c902`, squash `2c0b835b`. CI push **46775158532**, PR **46775229185** y main **46775718464** en verde, incluidos MySQL 8.0 y MariaDB 10.11. [Despliegue assets_only 46775719651](https://github.com/Bucaro-19/rankingsmashbros/actions/runs/46775719651) correcto, terminado el **1/dic 18:07 GT**. Se pausó únicamente `SMASH_RIVAL_SYNC_ENABLED` durante la publicación y se volvió a leer **true** tras recuperar el job.

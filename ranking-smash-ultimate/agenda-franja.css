@@ -1,0 +1,148 @@
+/* ==========================================================================
+   Ranking Smash Bros · Franja «Agenda» con fondo animado (trofeo, medallas y daño)
+   Va entre el hero y «Player Select». Fondo a todo el ancho y alineado al ranking.
+   Sin dependencias. Tokens: #0B0F1A fondo · #121829 panel · #F4F1EA texto ·
+   #C9CED8 / #9AA3B5 secundario · #49A6E9 celeste · #FFD23F amarillo · #FF4D2E rojo.
+   ========================================================================== */
+
+@property --ag-p { syntax: '<integer>'; inherits: false; initial-value: 0; }
+
+/* ---------- Banda a todo el ancho ---------- */
+.ag-band{position:relative;width:100%;margin-top:clamp(24px,3vw,40px);background:#121829;border-top:4px solid #49A6E9;border-bottom:1px solid rgba(244,241,234,.08);overflow:hidden;isolation:isolate}
+.ag-inner{position:relative;z-index:1;max-width:var(--gt-content-width);margin:0 auto;box-sizing:border-box;padding:clamp(56px,6vw,96px) var(--gt-content-gutter) clamp(40px,4vw,64px);display:flex;flex-direction:column;gap:14px}
+
+/* ---------- Encabezado ---------- */
+.ag-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ag-title{margin:0;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ag-kicker{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#49A6E9}
+.ag-h{font-family:'Big Shoulders Display',sans-serif;font-weight:900;font-size:clamp(26px,2.6vw,34px);line-height:1;text-transform:uppercase;color:#F4F1EA}
+.ag-all{display:flex;align-items:center;min-height:44px;font-size:13px;font-weight:700;color:#49A6E9}
+.ag-all:hover{color:#F4F1EA}
+
+/* ---------- Fila de torneos ---------- */
+.ag-row{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:10px}
+.ag-row--1{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.ag-feat{min-width:0;display:flex;background:#0B0F1A}
+.ag-date{flex:none;width:clamp(96px,9vw,124px);min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 0;background:#49A6E9;color:#0B0F1A;clip-path:polygon(0 0,100% 0,86% 100%,0 100%);text-transform:uppercase;font-weight:800;letter-spacing:.1em;padding-right:12px}
+.ag-date b{font-family:'Big Shoulders Display',sans-serif;font-weight:900;font-size:clamp(56px,5.4vw,76px);line-height:.88;letter-spacing:0}
+.ag-body{flex:1;min-width:0;padding:14px 16px 14px 14px;display:flex;flex-direction:column;gap:6px;justify-content:center}
+.ag-rel{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#FFD23F}
+.ag-name{margin:0;overflow-wrap:anywhere;font-family:'Big Shoulders Display',sans-serif;font-weight:900;font-size:clamp(30px,3vw,42px);line-height:.92;text-transform:uppercase;color:#F4F1EA}
+.ag-place{overflow-wrap:anywhere;font-size:14px;color:#C9CED8}
+.ag-meta{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;font-weight:700}
+.ag-st--open{color:#5BE38A}.ag-st--closing{color:#FFD23F}.ag-st--closed{color:#FF8A73}.ag-st--unknown{color:#9AA3B5}
+.ag-chip{display:inline-flex;gap:6px;align-items:center;padding:2px 7px;border:1px solid #49A6E9;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#F4F1EA}
+.ag-chip::before{content:'◆';color:#49A6E9}
+.ag-chip--no{border-color:#7C869B}.ag-chip--no::before{content:'×';color:#7C869B}
+.ag-ctas{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:6px}
+.ag-cta{min-height:48px;padding:0 22px;display:grid;place-items:center;background:#49A6E9;color:#0B0F1A;text-decoration:none;transform:skewX(-10deg);font:800 14px 'Archivo',sans-serif;text-transform:uppercase;letter-spacing:.04em;transition:background .15s}
+.ag-cta span{transform:skewX(10deg)}
+.ag-cta:hover{background:#F4F1EA}
+.ag-link{display:flex;align-items:center;min-height:44px;font-size:14px;font-weight:700;color:#49A6E9}
+
+.ag-card{min-width:0;background:#0B0F1A;padding:14px;display:flex;flex-direction:column;gap:8px}
+.ag-card:hover{outline:2px solid #49A6E9;outline-offset:-2px}
+.ag-card-top{display:flex;align-items:center;gap:10px}
+.ag-mini{flex:none;width:52px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid #49A6E9;line-height:1;font-size:10px;font-weight:800;text-transform:uppercase;color:#9AA3B5}
+.ag-mini b{font-family:'Big Shoulders Display',sans-serif;font-weight:900;font-size:26px;color:#F4F1EA}
+.ag-card .ag-rel{color:#C9CED8;letter-spacing:.04em}
+.ag-card .ag-name{font-size:24px;line-height:.95}
+.ag-card .ag-place{font-size:13px}
+.ag-card .ag-meta{font-size:12px}
+.ag-card .ag-chip{font-size:10px;font-weight:800;align-self:flex-start}
+.ag-card .ag-link{margin-top:auto;font-size:13px}
+
+.ag-tile{min-width:0;padding:16px;display:flex;flex-direction:column;gap:8px;justify-content:center;border:1px dashed rgba(244,241,234,.3);color:#F4F1EA;text-decoration:none;background:rgba(11,15,26,.6)}
+.ag-tile small{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#9AA3B5}
+.ag-tile strong{font-family:'Big Shoulders Display',sans-serif;font-weight:900;font-size:26px;line-height:.95;text-transform:uppercase}
+.ag-tile span{font-size:13px;line-height:1.5;color:#C9CED8}
+.ag-tile em{font-style:normal;font-size:14px;font-weight:700;color:#49A6E9}
+
+.ag-warning,.ag-empty{margin:0;display:flex;gap:10px;padding:14px 16px;border:1px dashed rgba(244,241,234,.28);font-size:14px;line-height:1.55;color:#C9CED8;background:rgba(11,15,26,.6)}
+.ag-warning{color:#FFD23F}
+.ag-mobnote{display:none;font-size:12px;color:#C9CED8}
+.ag-foot{font-size:12px;color:#9AA3B5}
+.smash-redesign .ag-band .ag-cta,.smash-redesign .ag-band .ag-cta:hover{color:#0B0F1A}
+.smash-redesign .ag-band .ag-tile{color:#F4F1EA}
+.ag-band a:focus-visible{outline:3px solid #FFD23F;outline-offset:3px}
+
+/* Reserve the first desktop paint before the agenda and web fonts arrive. */
+@media (min-width:960px){
+  .ag-band{min-height:530px}
+}
+@media (720px <= width < 960px){
+  .ag-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ag-feat{grid-column:1/-1}
+  .ag-row--1 .ag-tile{grid-column:1/-1}
+}
+@media (width < 720px){
+  .ag-row,.ag-row--1{grid-template-columns:minmax(0,1fr)}
+  .ag-head{flex-direction:column;align-items:flex-start}
+  .ag-title{flex-direction:column;align-items:flex-start}
+  .ag-card,.ag-tile{display:none}
+  .ag-mobnote{display:block}
+  .ag-feat{flex-direction:column}
+  .ag-date{width:100%;box-sizing:border-box;min-height:0;flex-direction:row;gap:10px;padding:10px 16px;clip-path:none}
+  .ag-inner{padding:32px var(--gt-content-gutter) 28px}
+  /* En móvil la animación es más liviana: solo textura, contadores, confeti y destellos */
+  .ag-medal,.ag-trophy,.ag-game{display:none}
+  .ag-date b{font-size:44px}
+}
+
+/* ==========================================================================
+   Capa animada (decorativa, detrás del contenido)
+   ========================================================================== */
+.ag-fx{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;container-type:size}
+.ag-fx-drift{position:absolute;top:-30px;left:0;bottom:0;width:calc(100% + 560px);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='360'%3E%3Cg font-family='Impact,Arial Black,sans-serif' font-weight='900' font-style='italic' font-size='96' fill='none' stroke='%23F4F1EA' stroke-opacity='.09' stroke-width='2'%3E%3Ctext x='20' y='90' transform='rotate(-8 20 90)'%3E0%25%3C/text%3E%3Ctext x='250' y='70' transform='rotate(-8 250 70)'%3E47%25%3C/text%3E%3Ctext x='20' y='215' transform='rotate(-8 20 215)'%3E128%25%3C/text%3E%3Ctext x='300' y='205' transform='rotate(-8 300 205)'%3EGAME%21%3C/text%3E%3Ctext x='110' y='330' transform='rotate(-8 110 330)'%3E999%25%3C/text%3E%3Ctext x='430' y='330' transform='rotate(-8 430 330)'%3EGO%21%3C/text%3E%3C/g%3E%3C/svg%3E");background-size:560px 360px;animation:agDrift 48s linear infinite;will-change:transform}
+.ag-fx-lines{position:absolute;inset:0;background:repeating-linear-gradient(-60deg,rgba(11,15,26,.35) 0 2px,transparent 2px 22px)}
+
+/* Contadores de daño */
+.ag-pct{position:absolute;font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:900;font-style:italic;line-height:1;color:transparent;-webkit-text-stroke:2px rgba(244,241,234,.18);white-space:nowrap;will-change:transform}
+.ag-pct::before{counter-reset:p var(--ag-p);content:counter(p) '%'}
+.ag-pct--1{left:1.5%;bottom:3%;font-size:clamp(56px,6vw,110px);animation:agC137 9s cubic-bezier(.25,.8,.3,1) 1s infinite,agHit 9s linear 1s infinite}
+.ag-pct--2{left:38%;top:-12px;font-size:clamp(44px,4vw,72px);animation:agC999 15s cubic-bezier(.4,0,.6,1) infinite,agHit 15s linear infinite}
+.ag-pct--3{right:24%;bottom:-14px;font-size:clamp(48px,4.6vw,80px);animation:agC86 7s cubic-bezier(.25,.8,.3,1) 3s infinite,agHit 7s linear 3s infinite}
+
+/* «GAME!» */
+.ag-game{position:absolute;left:50%;top:0;font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:900;font-style:italic;font-size:clamp(150px,17vw,300px);line-height:1;color:transparent;-webkit-text-stroke:3px rgba(255,210,63,.55);opacity:0;transform:translate(-50%,-38%) scale(1.6);animation:agGame 16s ease-out infinite;will-change:transform,opacity}
+
+/* Medallas */
+.ag-medal{position:absolute;top:0;width:clamp(44px,3.8vw,64px);transform-origin:50% 0;animation:agSwing 4.2s ease-in-out infinite alternate;will-change:transform}
+.ag-medal--1{left:1%;animation-delay:-1.2s}
+.ag-medal--2{left:5.4%;width:clamp(38px,3.2vw,54px);animation-delay:-2.6s;animation-duration:3.8s}
+.ag-medal--3{left:9.6%;width:clamp(34px,2.9vw,48px);animation-delay:-.4s;animation-duration:3.5s}
+.ag-medal--1 .ag-disc{animation:agGlint 6s ease-in-out infinite}
+
+/* Trofeo */
+.ag-trophy{position:absolute;right:max(10px,calc(50% - 800px));top:54%;width:clamp(120px,11vw,190px);animation:agFloat 6s ease-in-out infinite;will-change:transform}
+.ag-gleam{animation:agGleam 4.5s ease-in-out infinite}
+
+/* Destellos y confeti */
+.ag-spark{position:absolute;width:18px;height:18px;opacity:0;animation:agTwinkle 2.8s ease-in-out infinite;will-change:transform,opacity}
+.ag-confetti{position:absolute;top:-24px;width:8px;height:14px;opacity:.55;animation:agFall var(--fd,9s) linear infinite;animation-delay:var(--dl,0s);will-change:transform}
+
+@keyframes agDrift{to{transform:translateX(-560px)}}
+@keyframes agC86{0%{--ag-p:0}65%,100%{--ag-p:86}}
+@keyframes agC137{0%{--ag-p:0}65%,100%{--ag-p:137}}
+@keyframes agC999{0%{--ag-p:0}80%,100%{--ag-p:999}}
+@keyframes agHit{0%{-webkit-text-stroke-color:rgba(244,241,234,.18);transform:none;opacity:1}18%{transform:translate(4px,-3px)}20%{transform:none}38%{-webkit-text-stroke-color:rgba(255,210,63,.4);transform:translate(-5px,2px)}40%{transform:none}64%{-webkit-text-stroke-color:rgba(255,77,46,.55);transform:scale(1)}66%{transform:scale(1.1) rotate(-2deg)}69%{transform:none}90%{opacity:1;-webkit-text-stroke-color:rgba(255,77,46,.55)}100%{opacity:0;transform:translateY(-12px)}}
+@keyframes agGame{0%,70%{opacity:0;transform:translate(-50%,-38%) scale(1.6)}73%{opacity:.6;transform:translate(-50%,-38%) scale(.94)}75%{transform:translate(-50%,-38%) scale(1.03)}77%{transform:translate(-50%,-38%) scale(1)}90%{opacity:.4}100%{opacity:0;transform:translate(-50%,-38%) scale(1)}}
+@keyframes agSwing{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes agFloat{0%,100%{transform:translateY(-50%) rotate(-4deg)}50%{transform:translateY(calc(-50% - 14px)) rotate(2deg)}}
+@keyframes agGleam{0%,55%{transform:translateX(-60px) skewX(-20deg)}85%,100%{transform:translateX(200px) skewX(-20deg)}}
+@keyframes agGlint{0%,80%,100%{fill-opacity:.14}88%{fill-opacity:.45}}
+@keyframes agTwinkle{0%,100%{opacity:0;transform:scale(.2) rotate(0)}45%{opacity:.9;transform:scale(1) rotate(45deg)}60%{opacity:.6;transform:scale(.8) rotate(60deg)}}
+@keyframes agFall{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(14px,25cqh) rotate(160deg)}50%{transform:translate(-10px,50cqh) rotate(320deg)}75%{transform:translate(12px,75cqh) rotate(480deg)}100%{transform:translate(0,calc(100cqh + 40px)) rotate(640deg)}}
+
+/* Pausa cuando la franja no está en pantalla (lo pone agenda-franja.js) */
+.ag-band.is-paused .ag-fx *{animation-play-state:paused!important}
+
+/* Movimiento reducido: todo quieto, contadores con su valor final, sin confeti ni «GAME!» */
+@media (prefers-reduced-motion:reduce){
+  .ag-fx *{animation:none!important}
+  .ag-cta{transition:none}
+  .ag-confetti,.ag-game{display:none}
+  .ag-spark{opacity:.6}
+  .ag-trophy{transform:translateY(-50%) rotate(-4deg)}
+  .ag-pct--1{--ag-p:137}.ag-pct--2{--ag-p:999}.ag-pct--3{--ag-p:86}
+}

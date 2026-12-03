@@ -46,10 +46,10 @@ jobs:
           node --check ranking-smash-ultimate/analisis.js
           node --check ranking-smash-ultimate/preparar.js
           node --check ranking-smash-ultimate/frame-tools.js
+          node --check ranking-smash-ultimate/agenda-franja.js
           node --check ranking-smash-ultimate/torneos-model.js
           node --check ranking-smash-ultimate/tops.js
           node --check ranking-smash-ultimate/torneos.js
-          node --check ranking-smash-ultimate/proximo.js
           node --check ranking-smash-ultimate/visita.js
           node --check ranking-smash-ultimate/encuesta.js
           node --check ranking-smash-ultimate/cabecera.js
