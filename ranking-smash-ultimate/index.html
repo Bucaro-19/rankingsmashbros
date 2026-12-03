@@ -21,12 +21,13 @@
   <meta name="twitter:image" content="https://rankingsmashbros.com/assets/smash-gt-social.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;800;900&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./arena.css?v=20261203-agenda">
+  <link rel="stylesheet" href="./arena.css?v=20261203-podio">
   <link rel="preload" href="./data/agenda.json" as="fetch" crossorigin>
   <link rel="stylesheet" href="./agenda-franja.css?v=20261203">
+  <link rel="stylesheet" href="./podio.css?v=20261203">
   <link rel="stylesheet" href="./instagram.css?v=20261027-1">
   <script src="./instagram.js?v=20261027-1" defer></script>
-  <script src="./characters.js?v=20261006-design2" defer></script><script src="./app.js?v=20261027-local1" defer></script><script src="./cabecera.js?v=20261009-1" defer></script><script src="./torneos-model.js?v=20261009-2" defer></script><script src="./agenda-franja.js?v=20261203" defer></script><script src="./visita.js?v=20261007" data-page="inicio" defer></script>
+  <script src="./characters.js?v=20261006-design2" defer></script><script src="./podio.js?v=20261203" defer></script><script src="./app.js?v=20261203-podio" defer></script><script src="./cabecera.js?v=20261203-podio" defer></script><script src="./torneos-model.js?v=20261009-2" defer></script><script src="./agenda-franja.js?v=20261203-podio" defer></script><script src="./visita.js?v=20261007" data-page="inicio" defer></script>
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -83,7 +84,7 @@
       <p id="load-error" class="gt-error" role="alert" hidden></p><p id="scope-help" class="gt-note"></p>
       <div id="main-filter" class="main-filter" role="group" aria-label="Filtrar por personaje" hidden><span>Filtrar por main</span><div id="main-chips"></div></div>
       <p id="main-coverage-note" class="gt-note"></p>
-      <div id="podium" class="gt-podium" aria-label="Podio del ranking"></div>
+      <section id="podio" class="pd" hidden></section>
       <p id="ranking-summary" class="gt-note" role="status"></p><div id="players-list" class="gt-rows"></div>
       <button id="view-all" class="gt-outline view-all" type="button" aria-pressed="false" hidden>Ver todos los clasificados</button>
       <p id="list-note" class="gt-note"></p><p class="gt-note">Para clasificar: 2 torneos y 4 sets válidos. Ambas vistas se actualizan los domingos a las 00:00 de Guatemala; la publicación puede demorar. <a href="./metodologia.html">Método y torneos ↗</a></p>

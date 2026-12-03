@@ -34,6 +34,7 @@ jobs:
         run: |
           node --check ranking-smash-ultimate/instagram.js
           node --check ranking-smash-ultimate/characters.js
+          node --check ranking-smash-ultimate/podio.js
           node --check ranking-smash-ultimate/app.js
           node --check ranking-smash-ultimate/metodologia.js
           node --check ranking-smash-ultimate/analisis-top20.js

@@ -154,10 +154,19 @@ function damageColor(rank) {
   const x=Math.min(.999999,Math.max(0,1-(rank-1)/14))*4, i=Math.floor(x), f=x-i;
   return `rgb(${stops[i].map((v,k)=>Math.round(v+(stops[i+1][k]-v)*f)).join(',')})`;
 }
+function rankDelta(player, data) {
+  return data.previousCutAt && Number.isInteger(player.previousRank) ? player.previousRank - player.rank : null;
+}
 function movement(player, data=snapshot) {
-  if (!data.previousCutAt || !Number.isInteger(player.previousRank)) return {text:'—',label:data.previousCutAt?'Sin puesto previo publicado':'Sin corte anterior comparable',kind:'same'};
-  const delta=player.previousRank-player.rank;
-  return {text:delta>0?`▲ ${delta}`:delta<0?`▼ ${-delta}`:'—',label:delta>0?`Subió ${delta} puestos`:delta<0?`Bajó ${-delta} puestos`:'Sin cambio de puesto',kind:delta>0?'up':delta<0?'down':'same'};
+  const delta = rankDelta(player, data);
+  if (delta === null) return {text:'—',label:data.previousCutAt?'Sin puesto previo publicado':'Sin corte anterior comparable',kind:'same'};
+  if (!delta) return {text:'—',label:'Sin cambio de puesto',kind:'same'};
+  const places = Math.abs(delta);
+  return {
+    text: delta > 0 ? `▲ ${places}` : `▼ ${places}`,
+    label: `${delta > 0 ? 'Subió' : 'Bajó'} ${places} ${places === 1 ? 'puesto' : 'puestos'}`,
+    kind: delta > 0 ? 'up' : 'down'
+  };
 }
 function mainList(player) { return (player.mains || []).slice(0,3); }
 function imageNode(name, kind='icon', fallback='?') {
@@ -195,11 +204,42 @@ function renderChips() {
   const known=snapshot.players.filter(p=>p.mains?.length).length;
   $('#main-coverage-note').textContent=known?`Personajes registrados para ${known} de ${snapshot.players.length} clasificados. Los chips incluyen el main y hasta dos secundarios por jugador; son selecciones reportadas en este corte.`:'Todavía no hay selecciones de personajes disponibles en esta vista. “?” significa sin datos registrados, no que el jugador no tenga un main.';
 }
-function podiumCard(player) {
-  const card=element('button',undefined,`podium-card${player.rank===1?' is-first':''}`);card.type='button';card.setAttribute('aria-label',`Ver detalle de ${player.tag}, puesto ${player.rank}`);
-  card.append(element('span',String(player.rank),'podium-number'),imageNode(mainList(player)[0]?.name,'portrait'));
-  const caption=element('span',undefined,'podium-caption'),name=element('span'),score=element('b',String(player.rating));score.style.color=damageColor(player.rank);
-  name.append(element('strong',player.tag),element('small',`${player.events} torneos · ${movement(player).text} ${movement(player).label}`));caption.append(name,score);card.append(caption);card.onclick=openFrom(player);return card;
+function podiumData(data, playerId, nextTournament) {
+  const local = data.rankingScope === 'guatemala';
+  const basics = player => ({id:player.id, rank:player.rank, tag:player.tag, points:player.rating});
+  const me = playerId ? data.players.find(player => player.id === playerId && player.rank > 3) : null;
+  return {
+    local, scopeLabel:local ? 'Solo Guatemala' : '+ Internacional',
+    season:data.seasonYear, cutLabel:data.seasonLabel?.split(' – ')[1] || '',
+    top:data.players.slice(0,3).map(player => {
+      const mainName = mainList(player)[0]?.name;
+      const art = characterAsset(mainName);
+      return {...basics(player), mainName, mainIcon:art?.icon, portrait:art?.portrait,
+        tournaments:player.events, delta:rankDelta(player,data), movement:movement(player,data).label};
+    }),
+    chasers:data.players.slice(3,5).map(basics),
+    me:me ? basics(me) : null,
+    nextTournament,
+    agendaUrl:'./torneos.html',
+    methodologyUrl:'./metodologia.html'+(local?'?scope=guatemala':'')
+  };
+}
+let podiumPlayerId = null, podiumTournament = null, lastPodium = '';
+function renderPodium() {
+  const root = $('#podio');
+  if (!root || root.hidden || !snapshot || typeof RSBPodio === 'undefined') return;
+  const data = podiumData(snapshot, podiumPlayerId, podiumTournament);
+  const key = JSON.stringify(data);
+  if (key === lastPodium) return;
+  const focused = root.contains(document.activeElement) ? document.activeElement : null;
+  RSBPodio.render(root, data);
+  if (focused) {
+    const target = [...root.querySelectorAll('button,a')].find(control =>
+      focused.dataset.playerId ? control.dataset.playerId === focused.dataset.playerId && control.className === focused.className
+        : control.getAttribute('href') === focused.getAttribute('href'));
+    target?.focus({preventScroll:true});
+  }
+  lastPodium = key;
 }
 function rankRow(player,max) {
   const row=element('button',undefined,'rank-row');row.type='button';row.setAttribute('aria-label',`Ver detalle de ${player.tag}, puesto ${player.rank}`);
@@ -219,9 +259,11 @@ function renderPlayers() {
   if (!snapshot) return;
   const query=$('#search').value,filtered=Boolean(query.trim()||selectedMain);
   const rows=filteredPlayers(snapshot,query,selectedMain,rankingView);
-  $('#podium').hidden=filtered||!rows.length;
-  $('#podium').replaceChildren(...[2,1,3].map(rank=>rows.find(p=>p.rank===rank)).filter(Boolean).map(podiumCard));
-  const visible=filtered?rows:rows.filter(p=>p.rank>3);
+  const podium = $('#podio');
+  const showPodium = podium && !filtered && snapshot.rankingComputed && typeof RSBPodio !== 'undefined';
+  if (podium) podium.hidden = !showPodium;
+  if (showPodium) renderPodium();
+  const visible = showPodium ? rows.filter(p=>p.rank>3) : rows;
   $('#players-list').replaceChildren(...visible.map(p=>rankRow(p,snapshot.players[0]?.rating||1)));
   if (!rows.length) $('#players-list').append(element('p','Nadie con ese tag o main en este corte. Prueba otro filtro o cambia el alcance.','gt-empty'));
   $('#ranking-summary').textContent=filtered?`${rows.length} ${rows.length===1?'coincidencia':'coincidencias'} entre ${snapshot.players.length} clasificados.`:`${rows.length} de ${snapshot.players.length} clasificados · ${rankingView==='all'?'todos los puestos':'Top 100'}.`;
@@ -305,6 +347,19 @@ function renderDemo(slug='pikachu',animate=false) {
 }
 // Keep browser-only bindings after this boundary so contract tests load pure helpers.
 const tabs = [];
+document.addEventListener('rsb:account', event => {
+  podiumPlayerId = event.detail.playerId;
+  renderPodium();
+});
+document.addEventListener('rsb:agenda-featured', event => {
+  podiumTournament = event.detail;
+  renderPodium();
+});
+$('#podio')?.addEventListener('click', event => {
+  const id = event.target.closest('button[data-player-id]')?.dataset.playerId;
+  const player = snapshot?.players.find(entry => entry.id === id);
+  if (player) openPlayer(player);
+});
 $('#search').addEventListener('input',renderPlayers);
 $('#view-all').onclick=()=>{rankingView=rankingView==='all'?'top':'all';renderPlayers();};
 $('#scope-local').onclick=()=>setScope(false);$('#scope-combined').onclick=()=>setScope(true);

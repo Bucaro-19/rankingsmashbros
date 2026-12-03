@@ -110,5 +110,13 @@
     const featured = list.find(tournament => !tournament.online && ['open', 'closing'].includes(registration(tournament, now, stale).kind)) ?? list[0];
     const cards = featured ? [featured, ...list.filter(tournament => tournament !== featured).slice(0, 2)] : [];
     render(root, cards, { agendaUrl: agendaPage, now, stale, capturedAt: Date.parse(agenda.generatedAt), total: list.length });
+    if (featured && !featured.online && ['open', 'closing'].includes(registration(featured, now, stale).kind)) {
+      const {dow, day, month} = model.box(featured.start);
+      document.dispatchEvent(new CustomEvent('rsb:agenda-featured', {detail:{
+        label:`${featured.name} · ${dow.toLowerCase()} ${day} ${month.toLowerCase()}`,
+        url:`${agendaPage}#${featured.slug}`,
+        candidate:featured.candidate
+      }}));
+    }
   }).catch(() => {});
 })();
