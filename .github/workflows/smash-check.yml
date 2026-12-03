@@ -35,6 +35,7 @@ jobs:
           node --check ranking-smash-ultimate/instagram.js
           node --check ranking-smash-ultimate/characters.js
           node --check ranking-smash-ultimate/podio.js
+          node --check ranking-smash-ultimate/top100.js
           node --check ranking-smash-ultimate/app.js
           node --check ranking-smash-ultimate/metodologia.js
           node --check ranking-smash-ultimate/analisis-top20.js

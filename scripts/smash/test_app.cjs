@@ -6,7 +6,8 @@ const vm = require('node:vm');
 
 // Load validation without browser event bindings; use the real published-data contract.
 const source = fs.readFileSync(path.join(__dirname, '../../ranking-smash-ultimate/app.js'), 'utf8');
-const validate = vm.runInNewContext(source.split('const tabs =')[0] + '\nvalidate;');
+const helpers = source.split('// Keep browser-only bindings')[0];
+const validate = vm.runInNewContext(helpers + '\nvalidate;');
 function fixture() {
   return {
     schemaVersion: 2, status: 'international_pilot', rankingComputed: true,
@@ -59,7 +60,7 @@ test('both views must share a cut and local data excludes foreign events and res
   }
 });
 test('selecting a view returns that calculation and never silently falls back', () => {
-  const choose = vm.runInNewContext(source.split('const tabs =')[0] + '\nchooseSnapshot;');
+  const choose = vm.runInNewContext(helpers + '\nchooseSnapshot;');
   const data = dualFixture();
   data.localRanking.players.reverse(); // Deliberately distinguish returned lists.
   assert.equal(choose(data,true),data);
@@ -67,7 +68,7 @@ test('selecting a view returns that calculation and never silently falls back', 
   assert.throws(()=>choose(fixture(),false));
 });
 
-const activityView = vm.runInNewContext(source.split('const tabs =')[0] + '\nactivityView;');
+const activityView = vm.runInNewContext(helpers + '\nactivityView;');
 function activityFixture() {
   return {player:{id:'1',events:2,sets:5,wins:3,losses:2,activity:{months:['2026-01','2026-02'],events:[{id:'b',wins:1,losses:1},{id:'a',wins:2,losses:1}]}},
     data:{events:[{id:'a',date:'2026-01-15',name:'Enero'},{id:'b',date:'2026-02-28',name:'Febrero'}]}};
@@ -106,13 +107,34 @@ test('schema 3 preserves existing rank checks and rejects invalid character coun
   assert.equal(validate(data),data);
   data.players[0].rank=999;assert.throws(()=>validate(data));
 });
-const newHelpers=vm.runInNewContext(source.split('const tabs =')[0]+'\n({filteredPlayers,movement,playerRivals,damageColor});');
-test('main search includes secondaries and all positions, preserves rank and aliases',()=>{
-  const data=fixture();data.players[154].tag='Ángel';data.players[154].knownAs='OldTag';
-  data.players[154].mains=[{characterId:'a',name:'Mario',games:4},{characterId:'b',name:'Luigi',games:3}];
-  assert.equal(newHelpers.filteredPlayers(data,'angel','b','top')[0].rank,155);
-  assert.equal(newHelpers.filteredPlayers(data,'oldtag',null,'top')[0].rank,155);
-  assert.equal(newHelpers.filteredPlayers(data,'','missing','all').length,0);
+const newHelpers=vm.runInNewContext(helpers+'\n({movement,playerRivals,damageColor});');
+test('the zone list receives real ranks, mains, aliases and event form for the active cut', () => {
+  const adapter = vm.runInNewContext(helpers + '\ntop100Data;', {
+    characterAsset: name => name === 'Mario' ? {slug:'mario'} : null
+  });
+  const data = dualFixture();
+  data.rankingScope = 'guatemala';
+  data.previousCutAt = '2026-09-27T12:00:00Z';
+  const {player, data:{events}} = activityFixture();
+  data.events = events;
+  Object.assign(data.players[154], {...player, id:'155', tag:'Ángel', knownAs:'Antes', mains:[
+    {characterId:'1',name:'Mario'}, {characterId:'2',name:'Otro'}
+  ]});
+  const {players, meta} = adapter(data, '155');
+  assert.equal(players.length, 155);
+  assert.equal(players[0].rank, 1);
+  const last = JSON.parse(JSON.stringify(players[154]));
+  assert.deepEqual(last, {
+    id:'155', rank:155, tag:'Ángel', knownAs:'Antes', points:1346, wins:3, losses:2,
+    tournaments:2, rankDelta:1, main:{slug:'mario', name:'Mario', icon:'./assets/characters/mario-icon.png', portrait:'./assets/characters/mario-portrait.png'},
+    secondaries:[{slug:'2',name:'Otro'}], recent:[{w:2,l:1},{w:1,l:1}]
+  });
+  assert.equal(meta.scope, 'gt');
+  assert.equal(meta.meId, '155');
+  const combined = adapter({...data, rankingScope:'combined', previousCutAt:null}, 'missing');
+  assert.equal(combined.players[154].rankDelta, null);
+  assert.equal(combined.players[0].main, null);
+  assert.equal(combined.meta.meId, null);
 });
 test('movement requires comparable cut; rival records use stable IDs and winner order',()=>{
   const p={id:'1',rank:10,previousRank:12};
@@ -127,7 +149,13 @@ test('movement requires comparable cut; rival records use stable IDs and winner 
 });
 test('all roster names resolve including DLC; local assets exist and aliases map safely',()=>{
   const char=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../ranking-smash-ultimate/characters.js'),'utf8')+'\n({catalog:CHARACTER_CATALOG,asset:characterAsset});');
-  for(const c of char.catalog){assert.ok(char.asset(c.name),c.name);for(const type of ['icon','portrait'])if(c[type].startsWith('./'))assert.ok(fs.existsSync(path.join(__dirname,'../../ranking-smash-ultimate',c[type])));}
+  for (const c of char.catalog) {
+    assert.ok(char.asset(c.name), c.name);
+    for (const type of ['icon','portrait']) {
+      assert.ok(fs.existsSync(path.join(__dirname, '../../ranking-smash-ultimate/assets/characters', c.slug + '-' + type + '.png')));
+      if (c[type].startsWith('./')) assert.ok(fs.existsSync(path.join(__dirname, '../../ranking-smash-ultimate', c[type])));
+    }
+  }
   for(const name of ['Sora','Joker','Hero','Banjo & Kazooie','Byleth','Min Min','Steve','Sephiroth','Pyra/Mythra','Kazuya','Terry','Piranha Plant','Rosalina'])assert.ok(char.asset(name),name);
   assert.equal(char.asset('<script>'),null);
 });
@@ -137,7 +165,7 @@ test('first load selects Guatemala; a manual international selection survives re
   const context=vm.createContext({AbortController,setTimeout,clearTimeout,
     document:{querySelector:selector=>{if(!controls.has(selector))controls.set(selector,{disabled:false,hidden:true,open:false});return controls.get(selector);}},
     fetch:async()=>({ok:true,json:async()=>structuredClone(data)})});
-  vm.runInContext(source.split('const tabs =')[0]+'\nrender=()=>{};',context);
+  vm.runInContext(helpers+'\nrender=()=>{};',context);
   assert.equal(vm.runInContext('includeInternational',context),false);
   await vm.runInContext('refresh()',context);
   assert.equal(vm.runInContext('snapshot.rankingScope',context),'guatemala');
@@ -153,7 +181,7 @@ test('first load selects Guatemala; a manual international selection survives re
 
 
 test('podium uses published points and previous places from the active scope and a confirmed player ID', () => {
-  const select = vm.runInNewContext(source.split('const tabs =')[0] + '\npodiumData;', {characterAsset:()=>null});
+  const select = vm.runInNewContext(helpers + '\npodiumData;', {characterAsset:()=>null});
   const combined = fixture();
   combined.previousCutAt = '2026-09-27T12:00:00Z';
   const local = {...combined, rankingScope:'guatemala', previousCutAt:null,

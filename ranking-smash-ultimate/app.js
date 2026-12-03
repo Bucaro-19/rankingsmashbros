@@ -1,6 +1,6 @@
 const $ = selector => document.querySelector(selector);
 let snapshot=null, published=null, includeInternational=false, loading=false;
-let rankingView='top', selectedMain=null, selectedPlayerId=null;
+let top100=null, scopeChanging=false;
 let playerMatches=[], allPlayerMatches=[], visibleMatches=20;
 const dateFormat=new Intl.DateTimeFormat('es-GT',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Guatemala'});
 function element(tag, text, className) {
@@ -194,16 +194,6 @@ function renderHero() {
   const copy=element('span',text);copy.setAttribute('aria-hidden','true');
   $('#ticker-track').replaceChildren(element('span',text),copy);
 }
-function renderChips() {
-  const mains=new Map();
-  snapshot.players.forEach(p=>mainList(p).forEach(m=>mains.set(m.characterId,m)));
-  if (selectedMain && !mains.has(selectedMain)) selectedMain=null;
-  $('#main-filter').hidden=!mains.size;
-  const chip=(name,id)=>{const b=element('button',undefined,'main-chip');b.type='button';b.title=name;b.setAttribute('aria-label',id?`Filtrar por ${name}`:'Todos los personajes');b.setAttribute('aria-pressed',String(selectedMain===id));b.append(id?imageNode(name):document.createTextNode('Todos'));b.onclick=()=>{selectedMain=id;renderChips();renderPlayers();};return b;};
-  $('#main-chips').replaceChildren(chip('Todos',null),...[...mains.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(m=>chip(m.name,m.characterId)));
-  const known=snapshot.players.filter(p=>p.mains?.length).length;
-  $('#main-coverage-note').textContent=known?`Personajes registrados para ${known} de ${snapshot.players.length} clasificados. Los chips incluyen el main y hasta dos secundarios por jugador; son selecciones reportadas en este corte.`:'Todavía no hay selecciones de personajes disponibles en esta vista. “?” significa sin datos registrados, no que el jugador no tenga un main.';
-}
 function podiumData(data, playerId, nextTournament) {
   const local = data.rankingScope === 'guatemala';
   const basics = player => ({id:player.id, rank:player.rank, tag:player.tag, points:player.rating});
@@ -241,36 +231,30 @@ function renderPodium() {
   }
   lastPodium = key;
 }
-function rankRow(player,max) {
-  const row=element('button',undefined,'rank-row');row.type='button';row.setAttribute('aria-label',`Ver detalle de ${player.tag}, puesto ${player.rank}`);
-  const move=movement(player),arrow=element('span',move.text,`rank-move ${move.kind}`);arrow.setAttribute('aria-label',move.label);
-  const identity=element('span',undefined,'rank-identity'),icon=element('span',undefined,'stock-icon'),name=element('span',undefined,'rank-name');
-  icon.append(imageNode(mainList(player)[0]?.name));name.append(element('strong',player.tag),element('small',playerSub(player)));identity.append(icon,name);
-  const secondaries=element('span',undefined,'rank-secondaries');mainList(player).slice(1).forEach(m=>secondaries.append(imageNode(m.name)));
-  const score=element('span',undefined,'rank-score'),track=element('span',undefined,'points-track'),fill=element('span',undefined,'points-fill');score.style.color=damageColor(player.rank);fill.style.width=`${Math.max(0,Math.min(100,player.rating/Math.max(1,max)*100))}%`;track.setAttribute('aria-hidden','true');track.append(fill);score.append(track,element('b',String(player.rating)));
-  row.append(element('span',String(player.rank).padStart(2,'0'),'rank-number'),arrow,identity,secondaries,element('span',`${player.wins}–${player.losses}`,'rank-record'),score);row.onclick=openFrom(player);return row;
+function top100Data(data, playerId) {
+  const local = data.rankingScope === 'guatemala';
+  const players = data.rankingComputed ? data.players.map(player => {
+    const mains = mainList(player).map(m => {
+      const asset = characterAsset(m.name);
+      const base = asset && './assets/characters/' + asset.slug;
+      return {slug:asset?.slug || m.characterId, name:m.name,
+        icon:base ? base + '-icon.png' : undefined, portrait:base ? base + '-portrait.png' : undefined};
+    });
+    const recent = (activityView(player, data)?.ledger || []).reverse().map(event => ({w:event.wins, l:event.losses}));
+    return {id:player.id, rank:player.rank, tag:player.tag, knownAs:player.knownAs,
+      points:player.rating, wins:player.wins, losses:player.losses, tournaments:player.events,
+      rankDelta:rankDelta(player, data), main:mains[0] || null, secondaries:mains.slice(1), recent};
+  }) : [];
+  return {players, meta:{scope:local ? 'gt' : 'intl', cutLabel:data.seasonLabel?.split(' – ')[1] || '',
+    season:data.seasonYear, meId:players.some(player => player.id === playerId) ? playerId : null}};
 }
-function filteredPlayers(data, query, main, view) {
-  const norm=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
-  const q=norm(query.trim()),filtered=Boolean(q||main);
-  return data.players.filter(p=>(!q||norm(`${p.tag} ${p.knownAs||''}`).includes(q))&&(!main||mainList(p).some(m=>m.characterId===main))&&(filtered||view==='all'||p.rank<=100));
-}
-function renderPlayers() {
-  if (!snapshot) return;
-  const query=$('#search').value,filtered=Boolean(query.trim()||selectedMain);
-  const rows=filteredPlayers(snapshot,query,selectedMain,rankingView);
+
+function updatePodiumVisibility(filtering) {
   const podium = $('#podio');
-  const showPodium = podium && !filtered && snapshot.rankingComputed && typeof RSBPodio !== 'undefined';
-  if (podium) podium.hidden = !showPodium;
-  if (showPodium) renderPodium();
-  const visible = showPodium ? rows.filter(p=>p.rank>3) : rows;
-  $('#players-list').replaceChildren(...visible.map(p=>rankRow(p,snapshot.players[0]?.rating||1)));
-  if (!rows.length) $('#players-list').append(element('p','Nadie con ese tag o main en este corte. Prueba otro filtro o cambia el alcance.','gt-empty'));
-  $('#ranking-summary').textContent=filtered?`${rows.length} ${rows.length===1?'coincidencia':'coincidencias'} entre ${snapshot.players.length} clasificados.`:`${rows.length} de ${snapshot.players.length} clasificados · ${rankingView==='all'?'todos los puestos':'Top 100'}.`;
-  $('#view-all').hidden=filtered||snapshot.players.length<=100;
-  $('#view-all').textContent=rankingView==='all'?'Ver solo top 100':`Ver los ${snapshot.players.length} clasificados`;
-  $('#view-all').setAttribute('aria-pressed',String(rankingView==='all'));
+  podium.hidden = filtering || !snapshot?.rankingComputed;
+  if (!podium.hidden) renderPodium();
 }
+
 function playerRivals(player, data) {
   const rivals=new Map(),names=new Map(data.players.map(p=>[p.id,p.tag]));
   for(const match of data.results) {
@@ -282,7 +266,6 @@ function playerRivals(player, data) {
   return [...rivals.values()].sort((a,b)=>(b.wins+b.losses)-(a.wins+a.losses)||a.tag.localeCompare(b.tag)).slice(0,5);
 }
 function openPlayer(player) {
-  selectedPlayerId=player.id;
   $('#drawer-rank').textContent=String(player.rank);$('#drawer-art').replaceChildren(imageNode(mainList(player)[0]?.name,'portrait'));
   $('#player-title').textContent=player.tag;$('#player-subtitle').textContent=playerSub(player);
   $('#player-movement').textContent=`${movement(player).text} ${movement(player).label}`;
@@ -312,12 +295,24 @@ function render() {
   $('#list-note').textContent=`${snapshot.scope} Corte ${snapshot.seasonLabel} · ${snapshot.methodVersion}. ${snapshot.previousCutAt?'Movimiento frente al corte del '+dateFormat.format(new Date(snapshot.previousCutAt)):'Sin corte anterior comparable para mostrar movimientos.'}`;
   $('#footer-method').textContent=snapshot.methodVersion;
   document.querySelectorAll('a[href^="./metodologia.html"]').forEach(link=>{const hash=link.hash;link.href='./metodologia.html'+(local?'?scope=guatemala':'')+hash;});
-  renderHero();renderChips();renderPlayers();
+  renderHero();
+  const {players, meta} = top100Data(snapshot, podiumPlayerId);
+  top100.setData(players, meta);
 }
 function setScope(international) {
   if(!published || (!international&&!published.localRanking))return;
   includeInternational=international;snapshot=chooseSnapshot(published,international);
   if($('#player-dialog').open)$('#player-dialog').close();render();
+}
+function changeScope(international) {
+  if (scopeChanging || international === includeInternational || !published) return;
+  scopeChanging = true;
+  top100.setLoading(true);
+  // Both views are in memory. Let the loading state paint before replacing the rows.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    setScope(international);
+    scopeChanging = false;
+  }));
 }
 // Background checks stay quiet while a complete cut is on screen: one slow answer on a weak
 // connection is not worth an alarm. The notice appears when the visitor asked, when nothing could
@@ -325,16 +320,26 @@ function setScope(international) {
 let failedChecks=0;
 async function refresh(asked=false) {
   if(loading)return;loading=true;$('#refresh').disabled=true;
+  if (!snapshot) top100?.setLoading(true);
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try {
     const response=await fetch('./data/public.json',{cache:'no-cache',signal:controller.signal});
     if(!response.ok)throw new Error('Sin datos');
     const next=validate(await response.json()),chosen=chooseSnapshot(next,includeInternational);
-    const changed=snapshot&&(snapshot.generatedAt!==chosen.generatedAt||snapshot.rankingScope!==chosen.rankingScope);
-    published=next;snapshot=chosen;if(changed&&$('#player-dialog').open)$('#player-dialog').close();
-    render();$('#load-error').hidden=true;failedChecks=0;
+    const changed=!snapshot||snapshot.generatedAt!==chosen.generatedAt||snapshot.rankingScope!==chosen.rankingScope;
+    published=next;snapshot=chosen;
+    if (changed || asked) {
+      if (changed && $('#player-dialog').open) $('#player-dialog').close();
+      render();
+    }
+    $('#load-error').hidden=true;failedChecks=0;
   } catch {
     failedChecks++;
+    if (!snapshot) {
+      top100?.setError();
+      $('#data-status').textContent='Ranking no disponible';
+      $('#updated').textContent='Usa Actualizar para intentarlo de nuevo.';
+    }
     if(snapshot&&asked!==true&&failedChecks<3)return;
     $('#load-error').textContent=snapshot?'No pudimos actualizar. Conservamos el último corte completo que cargaste.':'No pudimos cargar un corte válido. Intenta actualizar en un momento.';$('#load-error').hidden=false;
   } finally { clearTimeout(timer);loading=false;$('#refresh').disabled=false; }
@@ -346,10 +351,17 @@ function renderDemo(slug='pikachu',animate=false) {
   if(animate){$('#demo-card').classList.remove('is-pop');requestAnimationFrame(()=>requestAnimationFrame(()=>$('#demo-card').classList.add('is-pop')));$('#demo-status').textContent=`Carta de demostración: ${selected.name}. No se guardó tu selección.`;}
 }
 // Keep browser-only bindings after this boundary so contract tests load pure helpers.
-const tabs = [];
+top100 = RSBTop100.mount($('#clasificados'), {
+  onSelect: row => {
+    const player = snapshot?.players.find(entry => entry.id === row.id);
+    if (player) openPlayer(player);
+  },
+  onFilterChange: updatePodiumVisibility
+});
 document.addEventListener('rsb:account', event => {
   podiumPlayerId = event.detail.playerId;
   renderPodium();
+  if (snapshot) top100.setMe(snapshot.players.find(player => player.id === podiumPlayerId)?.id ?? null);
 });
 document.addEventListener('rsb:agenda-featured', event => {
   podiumTournament = event.detail;
@@ -360,9 +372,7 @@ $('#podio')?.addEventListener('click', event => {
   const player = snapshot?.players.find(entry => entry.id === id);
   if (player) openPlayer(player);
 });
-$('#search').addEventListener('input',renderPlayers);
-$('#view-all').onclick=()=>{rankingView=rankingView==='all'?'top':'all';renderPlayers();};
-$('#scope-local').onclick=()=>setScope(false);$('#scope-combined').onclick=()=>setScope(true);
+$('#scope-local').onclick=()=>changeScope(false);$('#scope-combined').onclick=()=>changeScope(true);
 $('#refresh').onclick=()=>refresh(true);$('#player-close').onclick=()=>$('#player-dialog').close();
 $('#player-dialog').addEventListener('click',event=>{const rect=$('#player-dialog').getBoundingClientRect();if(event.target===$('#player-dialog')&&(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom))$('#player-dialog').close();});
 $('#player-all-results').onclick=()=>showPlayerMatches();$('#player-more').onclick=()=>{visibleMatches+=20;renderPlayerMatches();};
