@@ -1,5 +1,13 @@
 # Cuentas, ranking e historial — 7 de octubre de 2026, Guatemala
 
+## Podio Top 3 — 3/dic/2026 GT
+
+Rama `feat/podio-top3` desde `main 0c85af4`. Claude Design entregó el material en `design_handoff_rsb_podio_top3/`, carpeta local ignorada por Git. La portada muestra el podio 2 · 1 · 3 en escritorio y 1 arriba de 2 y 3 en móvil. El orden de lectura y tabulación sigue 1 · 2 · 3. Las tarjetas abren la ficha existente. Incluye el cuarto y quinto lugar, vacantes cuando faltan clasificados y movimiento reducido.
+
+El podio toma puesto, puntos, actividad y posición anterior del corte activo en `data/public.json`. `characters.js` resuelve el retrato y el ícono del main. La fila «Tú» se cruza por ID con el alcance activo a partir de la respuesta de sesión que ya consulta la cabecera en los navegadores con el indicador de cuenta local. El indicador solo decide si se hace la consulta. El servidor confirma la identidad. La franja comparte el torneo destacado desde su lectura de `data/agenda.json` cuando la inscripción presencial sigue abierta. La copia dice «puede contar» para un evento que reúne los criterios previos del calendario y aún no se ha jugado. La comparación de movimiento corrige el singular en las fichas y en la lista.
+
+Pruebas en copia limpia con 128 Python, checks de JavaScript y Chrome con el corte público del 29/nov. Se verificaron ambos alcances, distancias con los puntos vigentes, filtro, ficha por teclado, vacantes, sesión simulada, indicador antiguo sin sesión y cuenta sin jugador a 375 y 1440 px. El despliegue anterior de agenda (#145) está verificado en su PR. Este cambio queda en revisión.
+
 ## Agenda animada en la portada — 3/dic/2026 GT
 
 Rama `feat/agenda-portada-animada` desde `main b26a4cb`. El paquete de Claude Design y su prompt están en `design_handoff_rsb_portada_agenda_animada/`, ignorados por Git. La franja sustituye «Próximo torneo» entre el hero y Player Select. El fondo ocupa toda la pantalla y el contenido usa el ancho de Player Select para compartir sus bordes. En móvil aparece el destacado y la cantidad restante. Los SVG vienen de la variante elegida del handoff.

@@ -150,3 +150,24 @@ test('first load selects Guatemala; a manual international selection survives re
   assert.match(html,/id="scope-local"[^>]*aria-pressed="true"/);
   assert.match(html,/id="scope-combined"[^>]*aria-pressed="false"/);
 });
+
+
+test('podium uses published points and previous places from the active scope and a confirmed player ID', () => {
+  const select = vm.runInNewContext(source.split('const tabs =')[0] + '\npodiumData;', {characterAsset:()=>null});
+  const combined = fixture();
+  combined.previousCutAt = '2026-09-27T12:00:00Z';
+  const local = {...combined, rankingScope:'guatemala', previousCutAt:null,
+    players:combined.players.slice(1).map((player,i)=>({...player,rank:i+1,rating:2000-i*13}))};
+  const international = select(combined,'5',null);
+  assert.deepEqual(Array.from(international.top, p=>p.points), [1500,1499,1498]);
+  assert.equal(international.top[0].movement,'Subió 1 puesto');
+  assert.equal(international.top[0].delta,1);
+  assert.equal(international.me.rank,5);
+  assert.equal(international.local,false);
+  const guatemala = select(local,'5',null);
+  assert.deepEqual(Array.from(guatemala.top, p=>p.points), [2000,1987,1974]);
+  assert.equal(guatemala.top[0].delta,null);
+  assert.equal(guatemala.me.rank,4);
+  assert.equal(guatemala.local,true);
+  for (const id of ['2','1',null]) assert.equal(select(local,id,null).me,null);
+});

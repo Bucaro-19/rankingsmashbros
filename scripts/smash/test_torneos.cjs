@@ -120,7 +120,9 @@ const homeSource=fs.readFileSync(path.join(__dirname,'../../ranking-smash-ultima
 async function homeBlock(agenda,{ok=true,reject=false}={}) {
   const box={innerHTML:'Consulta las próximas fechas en la agenda.',classList:{add(){}}};
   class Clock extends Date {static now(){return now;}}
-  const context=vm.createContext({Date:Clock,TorneosModel:m,window:{},document:{getElementById:()=>box},
+  const context=vm.createContext({Date:Clock,TorneosModel:m,window:{},
+    CustomEvent:class {constructor(type,{detail}){Object.assign(this,{type,detail});}},
+    document:{getElementById:()=>box,dispatchEvent:event=>{box.featured=event;}},
     fetch:async()=>{if(reject)throw new Error('offline');return {ok,json:async()=>agenda};}});
   vm.runInContext(homeSource,context);
   await new Promise(resolve=>setImmediate(resolve));
@@ -156,7 +158,9 @@ test('homepage features the open presencial, limits cards, and counts announceme
     raw({name:'Presencial abierto', id:3, url:'https://www.start.gg/tournament/singles'}),
     raw({name:'Fuera del adelanto', id:4, url:'https://www.start.gg/tournament/otro', startAt:'2026-10-31T10:00:00-06:00'}),
   ]};
-  const {innerHTML} = await homeBlock(agenda);
+  const {innerHTML,featured} = await homeBlock(agenda);
+  assert.equal(featured.type,'rsb:agenda-featured');
+  assert.equal(featured.detail.url,'./torneos.html#singles');
   assert.match(innerHTML, /class="ag-feat"[\s\S]*?Presencial abierto[\s\S]*?href=".\/torneos.html#singles"/);
   assert.match(innerHTML, /En línea primero[\s\S]*Solo dobles/);
   assert.match(innerHTML, /En línea · no cuenta/);
