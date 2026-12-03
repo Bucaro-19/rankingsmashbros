@@ -115,12 +115,12 @@ test('possible ranked tournament: the way to twenty, never «already counts»', 
   assert.equal(b({isOfflineSingles:null,attendanceType:null,events:[]}), null);
 });
 
-// Exercise the actual homepage controller, including its asynchronous fetch and hidden state.
-const homeSource=fs.readFileSync(path.join(__dirname,'../../ranking-smash-ultimate/proximo.js'),'utf8');
+// Exercise the actual homepage controller, including its asynchronous fetch and fallback.
+const homeSource=fs.readFileSync(path.join(__dirname,'../../ranking-smash-ultimate/agenda-franja.js'),'utf8');
 async function homeBlock(agenda,{ok=true,reject=false}={}) {
-  const box={hidden:true,innerHTML:''};
+  const box={innerHTML:'Consulta las próximas fechas en la agenda.',classList:{add(){}}};
   class Clock extends Date {static now(){return now;}}
-  const context=vm.createContext({Date:Clock,TorneosModel:m,document:{getElementById:()=>box},
+  const context=vm.createContext({Date:Clock,TorneosModel:m,window:{},document:{getElementById:()=>box},
     fetch:async()=>{if(reject)throw new Error('offline');return {ok,json:async()=>agenda};}});
   vm.runInContext(homeSource,context);
   await new Promise(resolve=>setImmediate(resolve));
@@ -129,7 +129,6 @@ async function homeBlock(agenda,{ok=true,reject=false}={}) {
 test('homepage keeps future announcements from stale agenda with an honest warning',async()=>{
   const agenda={schemaVersion:1,generatedAt:'2026-10-01T12:00:00-06:00',tournaments:[raw()]};
   const box=await homeBlock(agenda);
-  assert.equal(box.hidden,false);
   assert.match(box.innerHTML,/Agenda pendiente de actualizar/);
   assert.match(box.innerHTML,/01\/10\/2026/);
   assert.match(box.innerHTML,/Inscripción por confirmar en start.gg/);
@@ -139,12 +138,41 @@ test('homepage keeps future announcements from stale agenda with an honest warni
 test('homepage fresh agenda, empty, past-only and unreadable states stay independent of ranking',async()=>{
   const base={schemaVersion:1,generatedAt:'2026-10-08T12:00:00-06:00',tournaments:[raw()]};
   const fresh=await homeBlock(base);
-  assert.equal(fresh.hidden,false);assert.match(fresh.innerHTML,/Inscripción abierta/);
+  assert.match(fresh.innerHTML,/Inscripción abierta/);
   assert.doesNotMatch(fresh.innerHTML,/pendiente de actualizar/);
   const past=await homeBlock({...base,tournaments:[raw({name:'Torneo ya terminado',startAt:'2026-10-01T10:00:00-06:00'})]});
-  assert.equal(past.hidden,false);assert.doesNotMatch(past.innerHTML,/Torneo ya terminado/);
+  assert.doesNotMatch(past.innerHTML,/Torneo ya terminado/);
   assert.match(past.innerHTML,/No hay torneos anunciados/);
   const oldEmpty=await homeBlock({...base,generatedAt:'2026-10-01T12:00:00-06:00',tournaments:[]});
   assert.match(oldEmpty.innerHTML,/última copia disponible/);
-  for(const box of [await homeBlock(null),await homeBlock(base,{ok:false}),await homeBlock(base,{reject:true})])assert.equal(box.hidden,true);
+  for(const box of [await homeBlock(null),await homeBlock(base,{ok:false}),await homeBlock(base,{reject:true})])assert.equal(box.innerHTML,'Consulta las próximas fechas en la agenda.');
+});
+
+
+test('homepage features the open presencial, limits cards, and counts announcements beyond the preview', async () => {
+  const agenda = {schemaVersion:1, generatedAt:new Date(now).toISOString(), tournaments:[
+    raw({name:'En línea primero', id:1, url:'https://www.start.gg/tournament/online', attendanceType:'online', isOfflineSingles:false, startAt:'2026-10-09T10:00:00-06:00'}),
+    raw({name:'Solo dobles', id:2, url:'https://www.start.gg/tournament/dobles', events:[{competitionType:'doubles'}], isOfflineSingles:false, isRegistrationOpen:false, startAt:'2026-10-09T12:00:00-06:00'}),
+    raw({name:'Presencial abierto', id:3, url:'https://www.start.gg/tournament/singles'}),
+    raw({name:'Fuera del adelanto', id:4, url:'https://www.start.gg/tournament/otro', startAt:'2026-10-31T10:00:00-06:00'}),
+  ]};
+  const {innerHTML} = await homeBlock(agenda);
+  assert.match(innerHTML, /class="ag-feat"[\s\S]*?Presencial abierto[\s\S]*?href=".\/torneos.html#singles"/);
+  assert.match(innerHTML, /En línea primero[\s\S]*Solo dobles/);
+  assert.match(innerHTML, /En línea · no cuenta/);
+  assert.match(innerHTML, /No cuenta para el ranking/);
+  assert.match(innerHTML, /Y 3 torneos más en la agenda/);
+  assert.equal((innerHTML.match(/<article/g) || []).length, 3);
+  assert.doesNotMatch(innerHTML, /Fuera del adelanto|class="ag-tile"/);
+  for (const count of [1,2]) {
+    const box = await homeBlock({...agenda, tournaments:agenda.tournaments.slice(0,count)});
+    assert.match(box.innerHTML, /class="ag-tile"/);
+  }
+});
+
+test('homepage does not offer sign-up after the published closing time', async () => {
+  const {innerHTML} = await homeBlock({schemaVersion:1, generatedAt:new Date(now).toISOString(),
+    tournaments:[raw({isRegistrationOpen:true,registrationClosesAt:new Date(now-1000).toISOString()})]});
+  assert.match(innerHTML, /Inscripción cerrada/);
+  assert.doesNotMatch(innerHTML, /Inscribirme en start.gg/);
 });
