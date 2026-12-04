@@ -67,6 +67,7 @@
 .pd-p1 .pd-gap i{color:#FFD23F}
 .pd-gap span{color:#C9CED8}
 .pd-step{display:flex;align-items:center;justify-content:center;background:var(--tier);font-family:'Big Shoulders Display',sans-serif;font-weight:900;font-size:22px;letter-spacing:.06em;text-transform:uppercase;color:#0B0F1A}
+.pd-step sup{font-size:.65em;line-height:0;vertical-align:super;text-transform:none}
 .pd-p1 .pd-step{height:64px}.pd-p2 .pd-step{height:44px}.pd-p3 .pd-step{height:30px}
 
 /* Puesto libre (menos de 3 clasificados) */

@@ -10,6 +10,8 @@ Validación local con el corte del 29/nov (212 clasificados locales), en Chrome 
 
 ## Podio Top 3 — 3/dic/2026 GT
 
+Ajuste ortográfico del podio: «1.er lugar» y «3.er lugar» llevan el sufijo `er` en minúscula y volado mediante `<sup>`. «2.º lugar» conserva el indicador ordinal. Aplica a los puestos ocupados y vacantes. [RAE · Ordinales](https://www.rae.es/dpd/ordinales#8)
+
 Rama `feat/podio-top3` desde `main 0c85af4`. Claude Design entregó el material en `design_handoff_rsb_podio_top3/`, carpeta local ignorada por Git. La portada muestra el podio 2 · 1 · 3 en escritorio y 1 arriba de 2 y 3 en móvil. El orden de lectura y tabulación sigue 1 · 2 · 3. Las tarjetas abren la ficha existente. Incluye el cuarto y quinto lugar, vacantes cuando faltan clasificados y movimiento reducido.
 
 El podio toma puesto, puntos, actividad y posición anterior del corte activo en `data/public.json`. `characters.js` resuelve el retrato y el ícono del main. La fila «Tú» se cruza por ID con el alcance activo a partir de la respuesta de sesión que ya consulta la cabecera en los navegadores con el indicador de cuenta local. El indicador solo decide si se hace la consulta. El servidor confirma la identidad. La franja comparte el torneo destacado desde su lectura de `data/agenda.json` cuando la inscripción presencial sigue abierta. La copia dice «puede contar» para un evento que reúne los criterios previos del calendario y aún no se ha jugado. La comparación de movimiento corrige el singular en las fichas y en la lista.
