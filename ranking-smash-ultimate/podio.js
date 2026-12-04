@@ -2,7 +2,7 @@
 (function () {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => Number(n).toLocaleString('en-US');
-  const STEP = { 1: '1.er lugar', 2: '2.º lugar', 3: '3.er lugar' };
+  const STEP = { 1: '1.<sup>er</sup> lugar', 2: '2.º lugar', 3: '3.<sup>er</sup> lugar' };
   const TIER = { 1: '#FFD23F', 2: '#C9CED8', 3: '#E0915A' };
   const STAR = 'M10 0L12 8L20 10L12 12L10 20L8 12L0 10L8 8Z';
   const CROWN = '<svg class="pd-crown" viewBox="0 0 80 56" aria-hidden="true"><path d="M6 48 2 12l20 16L40 2l18 26 20-16-4 36Z" fill="#FFD23F" stroke="#0B0F1A" stroke-width="3" stroke-linejoin="round"/><rect x="6" y="44" width="68" height="10" fill="#FFD23F" stroke="#0B0F1A" stroke-width="3"/><circle cx="40" cy="30" r="5" fill="#49A6E9" stroke="#0B0F1A" stroke-width="2"/></svg>';
@@ -46,7 +46,7 @@
           <span class="pd-pts"><b>${points}</b><small>PTS</small></span></div>
         <div class="pd-chips">${movement(player)}<span class="pd-chip pd-chip--plain pd-hide-sm">${tournaments} ${tournaments === 1 ? 'torneo' : 'torneos'}</span></div>
         ${gap(player, top)}</div>
-      <div class="pd-step" aria-hidden="true">${STEP[rank]}</div></li>`;
+      <div class="pd-step" aria-hidden="true"><span>${STEP[rank]}</span></div></li>`;
   }
 
   function empty(rank, agendaUrl) {
@@ -55,7 +55,7 @@
       <div class="pd-info"><span class="pd-badge">Puesto #${rank} libre</span><h4 class="pd-tag">¿Serás tú?</h4>
         <p>Para clasificar, juega al menos 2 torneos que cuenten y 4 sets válidos en total.</p>
         <a class="pd-link" href="${esc(agendaUrl)}">Ver próximos torneos →</a></div>
-      <div class="pd-step" aria-hidden="true">${STEP[rank]}</div></li>`;
+      <div class="pd-step" aria-hidden="true"><span>${STEP[rank]}</span></div></li>`;
   }
 
   function chaseRow(player, third, isMe = false) {
