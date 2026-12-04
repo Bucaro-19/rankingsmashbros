@@ -1,5 +1,13 @@
 # Cuentas, ranking e historial — 7 de octubre de 2026, Guatemala
 
+## Lista de clasificados por zonas — 3/dic/2026 GT
+
+Rama `feat/lista-clasificados-top100` desde `main daa1ace`. Handoff y prompt de Claude Design en `design_handoff_rsb_top100/`, carpeta local ignorada. `index.html` monta `top100.js` y `top100.css` bajo el podio. `arena.css` retira las filas y controles anteriores. Queda el selector de alcance arriba, con «Actualizar», y una barra fija al desplazarse con búsqueda, filtros rápidos y chips de personaje.
+
+`app.js` entrega todos los clasificados del alcance vigente. Puesto, tag y alias, puntos, récord y torneos salen de `public.json` o `localRanking`. El cambio usa el corte anterior comparable. Los cuadritos toman hasta cinco eventos de `activity.events` ordenados por el catálogo, con el más reciente a la derecha. Los datos de main y secundarios usan el slug de `characters.js` y los PNG locales, con «?» como respaldo. La fila y barra «Tú» se resuelven con el ID confirmado por el servidor. Los filtros incluyen el podio y conservan los puestos reales. Sin filtros se carga #4–40, luego hasta #100 y luego el resto. El perfil, el alcance predeterminado Solo Guatemala y el corte público siguen en sus rutas actuales.
+
+Validación local con el corte del 29/nov (212 clasificados locales), en Chrome a 375 y 1440 px. Alcances, expansión, búsqueda, chips, leyenda, sesión simulada en el #110, salto con foco, Enter en la ficha, error con reintento y movimiento reducido. 128 pruebas del pipeline Python en copia limpia y 103 pruebas Node. La lista entra al despliegue por la allowlist de `deploy.py`. Pendiente revisión del PR.
+
 ## Podio Top 3 — 3/dic/2026 GT
 
 Rama `feat/podio-top3` desde `main 0c85af4`. Claude Design entregó el material en `design_handoff_rsb_podio_top3/`, carpeta local ignorada por Git. La portada muestra el podio 2 · 1 · 3 en escritorio y 1 arriba de 2 y 3 en móvil. El orden de lectura y tabulación sigue 1 · 2 · 3. Las tarjetas abren la ficha existente. Incluye el cuarto y quinto lugar, vacantes cuando faltan clasificados y movimiento reducido.
