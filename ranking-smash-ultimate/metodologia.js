@@ -5,7 +5,9 @@
   const dayFormat=new Intl.DateTimeFormat('es-GT',{day:'numeric',month:'short',timeZone:'UTC'});
   const monthFormat=new Intl.DateTimeFormat('es-GT',{month:'long',year:'numeric',timeZone:'UTC'});
   const normalize=value=>String(value||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-  const local=new URLSearchParams(location.search).get('scope')==='guatemala';
+  const params = new URLSearchParams(location.search);
+  const local = params.get('scope') === 'guatemala';
+  const season = /^20[2-9]\d$/.test(params.get('season') || '') ? Number(params.get('season')) : null;
   const FIRST=12;
   let events=[], localIds=new Set(), showAll=false;
   document.documentElement.classList.remove('no-js');
@@ -68,9 +70,10 @@
   }
   async function refresh(quiet) {
     try {
-      const response=await fetch('./data/public.json',{cache:'no-store'});
+      const response=await fetch(season ? `./data/season-${season}.json` : './data/public.json',{cache:'no-cache'});
       if(!response.ok)throw new Error('Datos no disponibles');
       const bundle=await response.json();
+      if (season && bundle.seasonYear !== season) throw new Error('Temporada no disponible');
       if(local&&!bundle.localRanking)throw new Error('La vista local no está disponible');
       render(bundle);
     } catch {
@@ -80,6 +83,14 @@
     }
   }
   // Scope selector: plain links; here they only learn which one is current.
+  if (season) {
+    for (const id of ['scope-local','scope-combined']) {
+      const link = byId(id);
+      const url = new URL(link.href);
+      url.searchParams.set('season', String(season));
+      link.href = url.href;
+    }
+  }
   byId('scope-local').toggleAttribute('aria-current',local);if(local)byId('scope-local').setAttribute('aria-current','true');
   if(local)byId('scope-combined').removeAttribute('aria-current');
   byId('event-search').addEventListener('input',renderList);
@@ -97,5 +108,5 @@
   }
   mark('m1');
   refresh(false);
-  setInterval(()=>{if(!document.hidden)refresh(true);},60000);
+  if (!season) setInterval(()=>{if(!document.hidden)refresh(true);},60000);
 })();

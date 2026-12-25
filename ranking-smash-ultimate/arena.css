@@ -253,6 +253,9 @@ dialog > a { color: #ffe364; }
 .scope-buttons { display:flex; padding:4px; gap:4px; background:#121829; }
 .scope-buttons button { min-height:44px; border:0; padding:10px 14px; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; background:transparent; color:#9AA3B5; }
 .scope-buttons button[aria-pressed=true] { background:#49A6E9; color:#0B0F1A; }
+.season-links { align-self:flex-start;flex-wrap:wrap;width:auto; }
+.smash-redesign .season-links a { display:grid;place-items:center;min-height:44px;min-width:64px;padding:0 12px;color:#C9CED8;text-decoration:none;font-weight:700; }
+.smash-redesign .season-links a[aria-current="page"] { background:#49A6E9;color:#0B0F1A; }
 .cut-status { display:flex; align-items:center; justify-content:space-between; gap:16px; font-size:12px; color:#9AA3B5; }
 .cut-status strong { color:#F4F1EA; font-weight:500; }
 .cut-status p { margin-top:7px; }

@@ -1,5 +1,15 @@
 # Cuentas, ranking e historial — 7 de octubre de 2026, Guatemala
 
+## Cierre anual y selector de temporadas — 25/dic/2026
+
+El flujo de ranking tiene una ejecución adicional el 1 de enero a las 06:23, hora de Guatemala. Tras la medianoche, la primera ejecución que encuentre pendiente el cierre captura del 1/ene/2026 inclusive al 1/ene/2027 exclusivo. Usa el cálculo y la validación habitual para las dos vistas, publica el cierre y conserva una copia idéntica en `data/season-2026.json`. Un corte semanal de diciembre o un artefacto reanudado antes de la medianoche quedan fuera del archivo final. Un archivo confirmado no se sobrescribe.
+
+Cuando el archivo coincide con el corte final vigente, las ejecuciones pasan a capturar desde el 1/ene/2027. Si ambas vistas todavía no tienen clasificados, el proceso conserva el cierre visible y deja un resumen de espera. El siguiente domingo vuelve a evaluar. El cargador SQL manual identifica los cortes por su paso exitoso de publicación. Las reglas de revisión de torneos extranjeros se aplican en ambas temporadas. Si falla el cierre antes de confirmar el archivo, la siguiente ejecución vuelve a intentarlo con 2026. Los problemas se revisan en el mismo workflow `smash-publish.yml`.
+
+La portada añade el selector en la sección del ranking al publicar el primer corte válido de 2027. «2026» carga el archivo histórico con ambas vistas, el Top 100 y el resto de clasificados consultables. La metodología y su catálogo muestran el corte del año seleccionado. Las posiciones del primer corte de 2027 se calculan con la nueva temporada y el movimiento se compara a partir de su propio segundo corte.
+
+Verificado antes del cierre con la consulta de producción en solo lectura, fechas simuladas, FTP simulado y Chrome a 375 y 1440 px. El cierre real queda programado para fin de año.
+
 ## Lista de clasificados por zonas — 3/dic/2026 GT
 
 Rama `feat/lista-clasificados-top100` desde `main daa1ace`. Handoff y prompt de Claude Design en `design_handoff_rsb_top100/`, carpeta local ignorada. `index.html` monta `top100.js` y `top100.css` bajo el podio. `arena.css` retira las filas y controles anteriores. Queda el selector de alcance arriba, con «Actualizar», y una barra fija al desplazarse con búsqueda, filtros rápidos y chips de personaje.

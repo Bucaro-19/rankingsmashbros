@@ -54,6 +54,10 @@ def local_event_evidence(active_player_ids, timestamp, values):
             "valuedPlayers": sum(value_at(values.get(pid, ()), timestamp) > 0 for pid in active_player_ids)}
 
 
+class InsufficientSets(ValueError):
+    """The validated event set has no competitive results to rank."""
+
+
 def compute(snapshot, excluded_event_ids=(), player_overrides=None, points_table=None, player_aliases=None,
             *, local_minimum=LOCAL_MINIMUM_ACTIVE, allow_points_exception=False, diagnostics=False):
     if snapshot.get("kind") != "national_discovery" or not snapshot.get("catalogComplete") or not snapshot.get("eventsComplete"):
@@ -131,7 +135,7 @@ def compute(snapshot, excluded_event_ids=(), player_overrides=None, points_table
             losses[loser] += 1
             event_results[eid].append(sid)
     if not games:
-        raise ValueError("No hay sets competitivos suficientes para calcular posiciones.")
+        raise InsufficientSets("No hay sets competitivos suficientes para calcular posiciones.")
 
     # Regularized Bradley-Terry fit. A shared zero prior stabilizes sparse and
     # disconnected brackets. All constants are ours and are deliberately public.
@@ -214,11 +218,20 @@ def main():
     parser.add_argument("--exclude", action="append", default=[], help="ID de evento no competitivo, repetible")
     parser.add_argument("--curation", type=Path, help="Archivo con exclusiones y candidaturas documentadas")
     parser.add_argument("--points-csv", type=Path, help="Tabla TTS de jugadores descargada de la fuente oficial")
+    parser.add_argument('--wait-if-empty', action='store_true', help='Para el estreno de temporada, devuelve 3 si aún no hay clasificados.')
     args = parser.parse_args()
     curation = json.loads(args.curation.read_text()) if args.curation else {}
-    result = compute(json.loads(args.snapshot.read_text()), args.exclude + list(curation.get("excludedEventIds", {})) + list(curation.get("excludedForeignEventIds", {})),
-                     curation.get("playerOverrides", {}), args.points_csv.read_text() if args.points_csv else None,
-                     curation.get("playerAliases", {}))
+    try:
+        result = compute(json.loads(args.snapshot.read_text()),
+                         args.exclude + list(curation.get("excludedEventIds", {})) + list(curation.get("excludedForeignEventIds", {})),
+                         curation.get("playerOverrides", {}), args.points_csv.read_text() if args.points_csv else None,
+                         curation.get("playerAliases", {}))
+    except InsufficientSets:
+        if not args.wait_if_empty:
+            raise
+        return 3
+    if args.wait_if_empty and not result['fullRanking']:
+        return 3
     args.output.parent.mkdir(parents=True, exist_ok=True)
     tmp = args.output.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, ensure_ascii=False, indent=2))
@@ -227,4 +240,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

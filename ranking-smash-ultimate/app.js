@@ -1,5 +1,7 @@
 const $ = selector => document.querySelector(selector);
 let snapshot=null, published=null, includeInternational=false, loading=false;
+let latestSeason = null, requestedSeason = null;
+const FIRST_SEASON = 2026;
 let top100=null, scopeChanging=false;
 let playerMatches=[], allPlayerMatches=[], visibleMatches=20;
 const dateFormat=new Intl.DateTimeFormat('es-GT',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Guatemala'});
@@ -129,7 +131,7 @@ function validate(data, nested = false) {
   if (pilot && (data.players.some((player, index) => player.rank !== index + 1) || typeof data.scope !== 'string'
       || data.counts.players !== data.players.length || new Set(data.players.map((player) => player.id)).size !== data.players.length)) throw new Error('Ranking inválido');
   if (pilot && data.rankingCoverage === 'all_eligible' && (data.counts.eligiblePlayers !== data.players.length || data.counts.top100 !== Math.min(100, data.players.length))) throw new Error('Clasificación incompleta');
-  if (data.seasonYear != null && (!Number.isInteger(data.seasonYear) || data.seasonYear < 2026)) throw new Error('Temporada inválida');
+  if (data.seasonYear != null && (!Number.isInteger(data.seasonYear) || data.seasonYear < FIRST_SEASON || data.seasonYear > 2099)) throw new Error('Temporada inválida');
   if (data.rankingScope === 'guatemala' && (data.status !== 'local_pilot'
       || !Array.isArray(data.events) || data.events.some(e => e.country !== 'GT')
       || data.results.some(m => m.country !== 'GT'))) throw new Error('Vista local inválida');
@@ -148,6 +150,39 @@ function validate(data, nested = false) {
 function chooseSnapshot(data, international) {
   if (!international && !data.localRanking) throw new Error('Vista local no disponible');
   return international ? data : data.localRanking;
+}
+function historicalSeason(year) {
+  return Number.isInteger(latestSeason) && Number.isInteger(year) && year >= FIRST_SEASON && year < latestSeason;
+}
+function methodologyUrl(local, year, hash = '') {
+  const params = [];
+  if (local) params.push('scope=guatemala');
+  if (historicalSeason(year)) params.push('season=' + year);
+  return './metodologia.html' + (params.length ? '?' + params.join('&') : '') + hash;
+}
+function renderSeasonLinks() {
+  const links = $('#season-links');
+  links.hidden = !historicalSeason(FIRST_SEASON);
+  if (links.hidden) return;
+  const anchors = [];
+  for (let year = latestSeason; year >= FIRST_SEASON; year--) {
+    const params = new URLSearchParams();
+    if (year < latestSeason) params.set('season', String(year));
+    if (includeInternational) params.set('scope', 'international');
+    const link = element('a', String(year));
+    link.href = './' + (params.size ? '?' + params : '') + '#ranking';
+    if (year === published.seasonYear) link.setAttribute('aria-current', 'page');
+    if (year === latestSeason) link.setAttribute('aria-label', year + ', temporada vigente');
+    anchors.push(link);
+  }
+  const focused = links.contains(document.activeElement) ? document.activeElement.href : null;
+  links.replaceChildren(...anchors);
+  if (focused) anchors.find(link => link.href === focused)?.focus({preventScroll:true});
+}
+async function fetchCut(path, signal) {
+  const response = await fetch(path, {cache:'no-cache', signal});
+  if (!response.ok) throw new Error('Sin datos');
+  return validate(await response.json());
 }
 function damageColor(rank) {
   const stops=[[244,241,234],[255,210,63],[255,140,40],[255,77,46],[200,30,40]];
@@ -211,7 +246,7 @@ function podiumData(data, playerId, nextTournament) {
     me:me ? basics(me) : null,
     nextTournament,
     agendaUrl:'./torneos.html',
-    methodologyUrl:'./metodologia.html'+(local?'?scope=guatemala':'')
+    methodologyUrl:methodologyUrl(local, data.seasonYear)
   };
 }
 let podiumPlayerId = null, podiumTournament = null, lastPodium = '';
@@ -289,12 +324,25 @@ function render() {
   const local=snapshot.rankingScope==='guatemala';
   $('#scope-local').disabled=!published.localRanking;$('#scope-combined').disabled=false;
   $('#scope-local').setAttribute('aria-pressed',String(!includeInternational));$('#scope-combined').setAttribute('aria-pressed',String(includeInternational));
-  $('#data-status').textContent=`Ranking piloto · ${local?'Solo Guatemala':'Guatemala + internacionales'}`;
+  const archived = historicalSeason(snapshot.seasonYear);
+  renderSeasonLinks();
+  $('#refresh').hidden = archived;
+  const year = snapshot.seasonYear;
+  const final = archived || (snapshot.seasonLabel === `01/01/${year} – 31/12/${year}`
+    && Date.parse(snapshot.generatedAt) >= Date.parse(`${year + 1}-01-01T00:00:00-06:00`));
+  let schedule = 'Ambas vistas se actualizan los domingos a las 00:00 de Guatemala. La publicación puede demorar.';
+  if (archived) schedule = 'El selector permite volver al ranking vigente.';
+  else if (final) schedule = `La temporada ${year + 1} abrirá en cuanto tenga su primer corte válido.`;
+  $('#schedule-note').textContent = schedule;
+  const cutTitle = final ? `Corte final ${year}` : 'Ranking piloto';
+  $('#data-status').textContent = `${cutTitle} · ${local ? 'Solo Guatemala' : 'Guatemala + internacionales'}`;
   $('#updated').textContent=`Datos: ${dateFormat.format(new Date(snapshot.generatedAt))}`;
   $('#scope-help').textContent=local?'Cálculo independiente con eventos de Guatemala. Cambian puntos, actividad y elegibilidad; las flechas comparan únicamente cortes de esta vista.':'Incluye los eventos admitidos de Guatemala y del extranjero. “Solo Guatemala” recalcula toda la clasificación con eventos locales.';
   $('#list-note').textContent=`${snapshot.scope} Corte ${snapshot.seasonLabel} · ${snapshot.methodVersion}. ${snapshot.previousCutAt?'Movimiento frente al corte del '+dateFormat.format(new Date(snapshot.previousCutAt)):'Sin corte anterior comparable para mostrar movimientos.'}`;
   $('#footer-method').textContent=snapshot.methodVersion;
-  document.querySelectorAll('a[href^="./metodologia.html"]').forEach(link=>{const hash=link.hash;link.href='./metodologia.html'+(local?'?scope=guatemala':'')+hash;});
+  document.querySelectorAll('a[href^="./metodologia.html"]').forEach(link => {
+    link.href = methodologyUrl(local, snapshot.seasonYear, link.hash);
+  });
   renderHero();
   const {players, meta} = top100Data(snapshot, podiumPlayerId);
   top100.setData(players, meta);
@@ -319,20 +367,36 @@ function changeScope(international) {
 // be loaded, or after three checks in a row failed.
 let failedChecks=0;
 async function refresh(asked=false) {
-  if(loading)return;loading=true;$('#refresh').disabled=true;
+  if (loading || historicalSeason(published?.seasonYear)) return;
+  loading=true;$('#refresh').disabled=true;
   if (!snapshot) top100?.setLoading(true);
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try {
-    const response=await fetch('./data/public.json',{cache:'no-cache',signal:controller.signal});
-    if(!response.ok)throw new Error('Sin datos');
-    const next=validate(await response.json()),chosen=chooseSnapshot(next,includeInternational);
-    const changed=!snapshot||snapshot.generatedAt!==chosen.generatedAt||snapshot.rankingScope!==chosen.rankingScope;
+    const live = await fetchCut('./data/public.json', controller.signal);
+    latestSeason = live.seasonYear;
+    let next = live;
+    let archiveUnavailable = false;
+    if (historicalSeason(requestedSeason)) {
+      try {
+        const archive = await fetchCut(`./data/season-${requestedSeason}.json`, controller.signal);
+        if (archive.seasonYear !== requestedSeason || !archive.localRanking
+            || archive.seasonLabel !== `01/01/${requestedSeason} – 31/12/${requestedSeason}`) throw new Error('Archivo inválido');
+        next = archive;
+      } catch {
+        archiveUnavailable = true;
+      }
+    }
+    const chosen = chooseSnapshot(next, includeInternational);
+    const changed = !snapshot || snapshot.generatedAt !== chosen.generatedAt
+      || snapshot.rankingScope !== chosen.rankingScope || snapshot.seasonYear !== chosen.seasonYear;
     published=next;snapshot=chosen;
     if (changed || asked) {
       if (changed && $('#player-dialog').open) $('#player-dialog').close();
       render();
     }
-    $('#load-error').hidden=true;failedChecks=0;
+    $('#load-error').hidden = !archiveUnavailable;
+    if (archiveUnavailable) $('#load-error').textContent = `No pudimos cargar la temporada ${requestedSeason}. Mostramos el corte vigente.`;
+    failedChecks=0;
   } catch {
     failedChecks++;
     if (!snapshot) {
@@ -351,6 +415,9 @@ function renderDemo(slug='pikachu',animate=false) {
   if(animate){$('#demo-card').classList.remove('is-pop');requestAnimationFrame(()=>requestAnimationFrame(()=>$('#demo-card').classList.add('is-pop')));$('#demo-status').textContent=`Carta de demostración: ${selected.name}. No se guardó tu selección.`;}
 }
 // Keep browser-only bindings after this boundary so contract tests load pure helpers.
+const pageParams = new URLSearchParams(window.location.search);
+requestedSeason = /^20[2-9]\d$/.test(pageParams.get('season') || '') ? Number(pageParams.get('season')) : null;
+includeInternational = pageParams.get('scope') === 'international';
 top100 = RSBTop100.mount($('#clasificados'), {
   onSelect: row => {
     const player = snapshot?.players.find(entry => entry.id === row.id);

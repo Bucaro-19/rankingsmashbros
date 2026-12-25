@@ -12,6 +12,9 @@ on:
     # Corte semanal: cada domingo a las 00:00 de Guatemala.
     - cron: '0 0 * * 0'
       timezone: 'America/Guatemala'
+    # Captura de cierre tras completar el 31 de diciembre.
+    - cron: '23 6 1 1 *'
+      timezone: 'America/Guatemala'
 permissions:
   contents: read
   actions: read
@@ -28,7 +31,7 @@ jobs:
       github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
       (vars.SMASH_SYNC_ENABLED == 'true' &&
         ((vars.SMASH_RELEASE_MODE == 'testing' && github.event.schedule == '23 12 * * *') ||
-         ((vars.SMASH_RELEASE_MODE == 'weekly' || vars.SMASH_RELEASE_MODE == 'production') && github.event.schedule == '0 0 * * 0'))))
+         ((vars.SMASH_RELEASE_MODE == 'weekly' || vars.SMASH_RELEASE_MODE == 'production') && (github.event.schedule == '0 0 * * 0' || github.event.schedule == '23 6 1 1 *')))))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -55,19 +58,34 @@ jobs:
           gh run download "$SMASH_RESUME_RUN" --repo "$GITHUB_REPOSITORY" --name smash-gt-capturas --dir scripts/smash/data
       - name: Verificar recopilación y exportación
         run: python -m unittest discover -s scripts/smash -v
+      - name: Planificar la temporada a partir del corte público
+        id: season
+        env:
+          SMASH_START_OVERRIDE: ${{ vars.SMASH_START }}
+        run: |
+          python scripts/smash/seasons.py plan "$SMASH_PUBLIC_URL" --start-override "$SMASH_START_OVERRIDE" \
+            --previous scripts/smash/data/previous-public.json >> "$GITHUB_OUTPUT"
       - name: Descubrir los torneos de Guatemala de la temporada
         if: inputs.resume_run_id == ''
         env:
           STARTGG_TOKEN: ${{ secrets.STARTGG_TOKEN }}
-          SMASH_START: ${{ vars.SMASH_START || '2026-01-01' }}
+          SMASH_START: ${{ steps.season.outputs.start }}
+          SMASH_END: ${{ steps.season.outputs.end }}
           SMASH_ORGANIZER_SMALL_ENABLED: ${{ vars.SMASH_ORGANIZER_SMALL_ENABLED }}
         run: |
-          end_date=$(date -u -d tomorrow +%F)
-          season_end="$((${SMASH_START%%-*} + 1))-01-01"
-          if [[ "$end_date" > "$season_end" ]]; then end_date="$season_end"; fi
           flags=()
           if [[ "$SMASH_ORGANIZER_SMALL_ENABLED" == 'true' ]]; then flags+=(--organizer-candidates); fi
-          python scripts/smash/discover.py --start "$SMASH_START" --end "$end_date" "${flags[@]}"
+          python scripts/smash/discover.py --start "$SMASH_START" --end "$SMASH_END" "${flags[@]}"
+      - name: Verificar que la captura corresponde a la temporada
+        env:
+          SMASH_START: ${{ steps.season.outputs.start }}
+          SMASH_END: ${{ steps.season.outputs.end }}
+          SMASH_CLOSE_YEAR: ${{ steps.season.outputs.close_year }}
+        run: |
+          flags=()
+          if [[ -n "$SMASH_CLOSE_YEAR" ]]; then flags+=(--close-year "$SMASH_CLOSE_YEAR"); fi
+          python scripts/smash/seasons.py check-capture scripts/smash/data/national.json \
+            --start "$SMASH_START" --end "$SMASH_END" "${flags[@]}"
       - name: Complemento de cobertura (opcional; un fallo no bloquea el corte)
         if: inputs.resume_run_id == '' && vars.SMASH_COVERAGE_COMPLEMENT_ENABLED == 'true'
         env:
@@ -91,37 +109,54 @@ jobs:
           STARTGG_TOKEN: ${{ secrets.STARTGG_TOKEN }}
         run: python scripts/smash/discover_abroad.py scripts/smash/data/national.json --curation scripts/smash/curation.json --fetch
       - name: Calcular todos los clasificados y destacar el top 100
+        id: ranking
+        env:
+          SMASH_OPENING: ${{ steps.season.outputs.opening }}
         run: |
+          try_ranking() {
+            local result=0
+            "$@" || result=$?
+            if [[ "$result" == '3' && "$SMASH_OPENING" == 'true' ]]; then
+              echo 'La nueva temporada todavía no tiene clasificados en ambas vistas. Se conserva el corte anterior.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            return "$result"
+          }
+          flags=()
+          if [[ "$SMASH_OPENING" == 'true' ]]; then flags+=(--wait-if-empty); fi
           python scripts/smash/fetch_tts.py
           python scripts/smash/combine.py scripts/smash/data/national.json scripts/smash/data/abroad.json scripts/smash/data/combined.json
-          python scripts/smash/rank.py scripts/smash/data/combined.json scripts/smash/data/pilot-ranking.json --curation scripts/smash/curation.json --points-csv scripts/smash/data/ultrank_players.csv
-          if curl -fsS --max-time 20 "$SMASH_PUBLIC_URL/data/public.json" -o scripts/smash/data/previous-public.tmp && python -m json.tool scripts/smash/data/previous-public.tmp > /dev/null; then
-            mv scripts/smash/data/previous-public.tmp scripts/smash/data/previous-public.json
-          fi
-          python scripts/smash/publish_ranking.py scripts/smash/data/combined.json scripts/smash/data/pilot-ranking.json ranking-smash-ultimate/data/public.json --curation scripts/smash/curation.json --previous-public scripts/smash/data/previous-public.json --include-local --points-csv scripts/smash/data/ultrank_players.csv
+          try_ranking python scripts/smash/rank.py scripts/smash/data/combined.json scripts/smash/data/pilot-ranking.json --curation scripts/smash/curation.json --points-csv scripts/smash/data/ultrank_players.csv "${flags[@]}"
+          try_ranking python scripts/smash/publish_ranking.py scripts/smash/data/combined.json scripts/smash/data/pilot-ranking.json ranking-smash-ultimate/data/public.json --curation scripts/smash/curation.json --previous-public scripts/smash/data/previous-public.json --include-local --points-csv scripts/smash/data/ultrank_players.csv "${flags[@]}"
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
+        if: steps.ranking.outputs.ready == 'true'
         with:
           path: scripts/smash/data/characters-cache.json
           key: smash-characters-v1-${{ github.run_id }}
           restore-keys: smash-characters-v1-
       - name: Consultar personajes registrados sin cambiar el ranking
+        if: steps.ranking.outputs.ready == 'true'
         env:
           STARTGG_TOKEN: ${{ secrets.STARTGG_TOKEN }}
         run: python scripts/smash/characters.py scripts/smash/data/combined.json ranking-smash-ultimate/data/public.json --output-public ranking-smash-ultimate/data/public.json --output-snapshot scripts/smash/data/combined.json
       - uses: actions/cache/save@v4
-        if: always()
+        if: always() && steps.ranking.outputs.ready == 'true'
         with:
           path: scripts/smash/data/characters-cache.json
           key: smash-characters-v1-${{ github.run_id }}
       - name: Auditar cobertura y sensibilidad del corte
+        if: steps.ranking.outputs.ready == 'true'
         run: python scripts/smash/audit.py scripts/smash/data/combined.json scripts/smash/curation.json scripts/smash/data/auditoria.md --points-csv scripts/smash/data/ultrank_players.csv
       - name: Preparar paquete privado para importar el corte a SQL
+        if: steps.ranking.outputs.ready == 'true'
         run: |
           # Una ejecución reanudada trae el paquete del corte anterior: nunca debe quedar como si fuera el de este.
           rm -f scripts/smash/data/database-package.json
           python scripts/database/ranking_package.py scripts/smash/data/combined.json ranking-smash-ultimate/data/public.json scripts/smash/data/database-package.json --organizer-context scripts/smash/data/organizer-small.json
           python scripts/database/publish_sql.py check scripts/smash/data/database-package.json
       - name: Guardar auditoría para revisión
+        if: steps.ranking.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: smash-gt-auditoria
@@ -130,15 +165,21 @@ jobs:
             ranking-smash-ultimate/data/public.json
           retention-days: 30
       - name: Publicar en la subcarpeta del ranking con FTP
+        if: steps.ranking.outputs.ready == 'true'
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           SMASH_FEEDBACK_ADMIN_HASH: ${{ secrets.SMASH_FEEDBACK_ADMIN_HASH }}
-        run: python scripts/smash/deploy.py
+          SMASH_CLOSE_YEAR: ${{ steps.season.outputs.close_year }}
+        run: |
+          flags=()
+          if [[ -n "$SMASH_CLOSE_YEAR" ]]; then flags+=(--close-season "$SMASH_CLOSE_YEAR"); fi
+          python scripts/smash/deploy.py "${flags[@]}"
       # Solo existe si el corte se publicó: el cargador semanal lo descarga para llevarlo a SQL.
       # Retención mayor que la de las capturas para poder recuperar una semana omitida.
       - name: Guardar el paquete SQL del corte publicado
+        if: steps.ranking.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: smash-gt-paquete-sql
@@ -146,7 +187,7 @@ jobs:
           retention-days: 90
           if-no-files-found: ignore
       - name: Sincronizar el corte publicado con SQL en BanaHosting
-        if: vars.SMASH_SQL_SYNC_ENABLED == 'true'
+        if: steps.ranking.outputs.ready == 'true' && vars.SMASH_SQL_SYNC_ENABLED == 'true'
         env:
           SMASH_SQL_SYNC_KEY: ${{ secrets.SMASH_SQL_SYNC_KEY }}
         run: python scripts/database/publish_sql.py send scripts/smash/data/database-package.json
