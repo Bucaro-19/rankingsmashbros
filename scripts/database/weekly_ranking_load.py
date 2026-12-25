@@ -64,6 +64,16 @@ def list_runs():
     return json.loads(out)
 
 
+def published_run(run_id):
+    out = gh('run', 'view', str(run_id), '--repo', REPOSITORY, '--json', 'jobs')
+    if out is None:
+        stop('github_unavailable')
+    return any(
+        step.get('name') == 'Publicar en la subcarpeta del ranking con FTP' and step.get('conclusion') == 'success'
+        for job in json.loads(out)['jobs'] for step in job.get('steps', [])
+    )
+
+
 def select_run(runs, run_id=None):
     """Newest completed, successful publication on main; skipped schedule ticks are not publications."""
     usable = [r for r in runs if r.get('status') == 'completed' and r.get('conclusion') == 'success'
@@ -71,9 +81,10 @@ def select_run(runs, run_id=None):
               and type(r.get('databaseId')) is int]
     if run_id is not None:
         usable = [r for r in usable if r['databaseId'] == run_id]
-    if not usable:
-        stop('run_not_found')
-    return max(usable, key=lambda r: (r['createdAt'], r['databaseId']))['databaseId']
+    for run in sorted(usable, key=lambda r: (r['createdAt'], r['databaseId']), reverse=True):
+        if published_run(run['databaseId']):
+            return run['databaseId']
+    stop('run_not_found')
 
 
 def download_artifact(run_id, directory):

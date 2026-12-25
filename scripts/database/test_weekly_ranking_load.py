@@ -63,14 +63,22 @@ class ContractTests(unittest.TestCase):
         workflow = (Path(loader.__file__).resolve().parents[2] / '.github/workflows' / loader.WORKFLOW).read_text()
         self.assertIn('name: ' + loader.ARTIFACT, workflow)
         self.assertIn('path: scripts/smash/data/' + loader.PACKAGE, workflow)
-        self.assertLess(workflow.index('run: python scripts/smash/deploy.py'), workflow.index('name: ' + loader.ARTIFACT))
+        self.assertLess(workflow.index('python scripts/smash/deploy.py'), workflow.index('name: ' + loader.ARTIFACT))
         self.assertNotIn('if: always()', workflow[workflow.index('Guardar el paquete SQL del corte publicado'):workflow.index('name: ' + loader.ARTIFACT)])
         source = Path(loader.__file__).read_text()
         for option in ('--url', '--repo\'', '--host', '--password', '--user'):
             self.assertNotIn("add_argument('" + option, source)
 
-    def test_selects_the_newest_successful_publication_on_main(self):
-        runs = [run(5, created='2026-10-12T12:23:00Z', conclusion='skipped'),      # daily tick with the job skipped
+    def test_only_the_successful_ftp_step_marks_a_run_as_published(self):
+        for conclusion in ('skipped', 'success'):
+            job = {'steps': [{'name': 'Publicar en la subcarpeta del ranking con FTP', 'conclusion': conclusion}]}
+            with mock.patch.object(loader, 'gh', return_value=json.dumps({'jobs': [job]})):
+                self.assertEqual(loader.published_run(10), conclusion == 'success')
+
+    @mock.patch.object(loader, 'published_run', side_effect=lambda run_id: run_id != 10)
+    def test_selects_the_newest_successful_publication_on_main(self, published):
+        runs = [run(10, created='2026-10-15T00:00:00Z'),  # successful run waiting for eligible players
+                run(5, created='2026-10-12T12:23:00Z', conclusion='skipped'),      # daily tick with the job skipped
                 run(4, created='2026-10-11T07:00:00Z', conclusion='failure'),
                 run(3, created='2026-10-11T06:00:10Z'),
                 run(6, created='2026-10-13T00:00:00Z', status='in_progress', conclusion=None),
@@ -79,6 +87,7 @@ class ContractTests(unittest.TestCase):
                 run(2, created='2026-10-04T06:00:10Z'),
                 dict(conclusion='success', status='completed', event='schedule', headBranch='main', createdAt='2026-10-14T00:00:00Z', databaseId='9')]
         self.assertEqual(loader.select_run(runs), 3)
+        self.assertEqual(published.call_args_list, [mock.call(10), mock.call(3)])
         self.assertEqual(loader.select_run(runs, 2), 2)
         for wanted in (4, 5, 6, 7, 99):
             with StopsWith(self, 'run_not_found'):
@@ -155,7 +164,7 @@ class ContractTests(unittest.TestCase):
 
         def call(arguments, **patches):
             defaults = dict(fetch_public=lambda: public, connect=lambda *_: mock.MagicMock(), list_runs=lambda: [run(3)],
-                            download_artifact=download, load=lambda *_, **__: {'status': 'validated_no_writes', 'sha256': package['sha256']},
+                            published_run=lambda _: True, download_artifact=download, load=lambda *_, **__: {'status': 'validated_no_writes', 'sha256': package['sha256']},
                             status=lambda *_: {'sqlHasLiveCut': True})
             defaults.update(patches)
             output = io.StringIO()
