@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from rank import competitive_set, compute
+from rank import InsufficientSets, competitive_set, compute
 
 
 def event_url(slug):
@@ -167,6 +167,7 @@ def main():
     parser.add_argument("--previous-public", type=Path, help="Corte público previo para mostrar cambio de puestos")
     parser.add_argument("--include-local", action="store_true", help="Publicar también la clasificación calculada solo con torneos GT")
     parser.add_argument("--points-csv", type=Path, help="Misma tabla TTS usada por el cálculo combinado")
+    parser.add_argument('--wait-if-empty', action='store_true', help='Para el estreno, devuelve 3 si una vista aún no tiene clasificados.')
     args = parser.parse_args()
     if args.include_local and not args.points_csv:
         parser.error("--include-local requiere --points-csv para mantener los mismos pesos de torneos")
@@ -174,8 +175,15 @@ def main():
     snapshot = json.loads(args.snapshot.read_text())
     ranking = json.loads(args.ranking.read_text())
     curation = json.loads(args.curation.read_text()) if args.curation else {}
-    result = (export_views(snapshot, ranking, curation, args.points_csv.read_text(), previous)
-              if args.include_local else export(snapshot, ranking, curation, previous))
+    try:
+        result = (export_views(snapshot, ranking, curation, args.points_csv.read_text(), previous)
+                  if args.include_local else export(snapshot, ranking, curation, previous))
+    except InsufficientSets:
+        if not args.wait_if_empty:
+            raise
+        return 3
+    if args.wait_if_empty and (not result['players'] or args.include_local and not result['localRanking']['players']):
+        return 3
     args.output.parent.mkdir(parents=True, exist_ok=True)
     tmp = args.output.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, ensure_ascii=False, indent=2))
@@ -184,4 +192,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

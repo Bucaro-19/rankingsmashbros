@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 from collections import Counter, defaultdict
 from seo import build_sitemap
+from seasons import MAX_BYTES, archive_path, final_cut
 
 FILES = ("feedback-data/.htaccess", "style.css", "arena.css", "podio.css", "top100.css", "instagram.css", "cuenta.css", "mi-torneo.css", "panel.css", "paginas.css", "analisis.css", "preparar.css", "torneos.css", "tops.css", "metodologia.css", "encuesta.css", "opiniones.css", "organizador.css", "top.css", "analisis-torneos.css",
          "instagram.js", "characters.js", "account-model.js", "premium.js", "laminas.js", "organizador.js", "torneos-model.js", "torneos.js", "tops.js", "agenda-franja.js", "agenda-franja.css", "analisis-model.js", "analisis.js", "frame-tools.js", "preparar.js", "mi-torneo.js", "cuenta.js", "podio.js", "top100.js", "app.js", "cabecera.js", "encuesta.js", "visita.js", "panel-model.js", "panel.js", "metodologia.js", "analisis-torneos.js", ".htaccess", "instagram.php", "instagram-sync.php", "database.php", "survey.php", "accounts.php", "visits.php", "stats.php", "premium.php", "organizador.php", "organizer-slides.php", "tops.php", "data/frame-facts-v1.json", "frame-facts.php", "analysis-context.php", "analisis.php", "ranking-import.php", "rival-import.php", "rival-sync-lib.php", "ranking-sync-lib.php", "bracket-store.php", "mi-torneo.php", "mi-torneo-live.php", "mi-torneo-api.php", "ranking-sync.php", "ranking-worker.php", "account-api.php", "oauth.php", "visita.php", "panel-api.php", "panel.php", "opiniones-acceso.php", "premium-api.php", "organizador-api.php", "top.php", "tops-api.php", "analisis-api.php", "recurrente-webhook.php", "encuesta.php", "opiniones.php", "cuenta.html", "analisis.html", "preparar.html", "instagram.html", "torneos.html", "tops.html", "terminos.html", "reembolsos.html", "index.html", "metodologia.html",
@@ -189,7 +190,48 @@ def read_live_agenda(ftp):
         return None
 
 
-def deploy(ftp, source, *, assets_only=False, admin_hash=None, completed=None):
+def pending_archive(ftp, source, data, year):
+    name = archive_path(year)
+    validate_public_data(data)
+    if 'localRanking' not in data or not final_cut(data, year):
+        raise ValueError('El archivo anual requiere el cierre validado de las dos vistas.')
+    body = (source / 'data/public.json').read_bytes()
+    if len(body) > MAX_BYTES:
+        raise ValueError('El archivo anual excede el tamaño permitido.')
+    saved = io.BytesIO()
+
+    def receive(chunk):
+        if saved.tell() + len(chunk) > MAX_BYTES:
+            raise ValueError('El archivo anual existente excede el tamaño permitido.')
+        saved.write(chunk)
+    try:
+        ftp.retrbinary('RETR ' + name, receive)
+    except ftplib.error_perm as error:
+        if not str(error).startswith('550') or saved.tell():
+            raise
+        return name, body
+    if saved.getvalue() != body:
+        raise ValueError('El cierre anual ya existe con otra huella.')
+    return None
+
+
+def upload(ftp, name, stream):
+    temporary = name + "." + uuid.uuid4().hex + ".tmp"
+    try:
+        ftp.storbinary("STOR " + temporary, stream)
+        ftp.rename(temporary, name)
+    except Exception:
+        print(f"FTP: no se confirmó {name}.", flush=True)
+        try:
+            ftp.delete(temporary)
+        except ftplib.all_errors:
+            pass
+        raise
+
+
+def deploy(ftp, source, *, assets_only=False, admin_hash=None, completed=None, close_season=None):
+    if assets_only and close_season is not None:
+        raise ValueError('El cierre requiere publicar el corte final.')
     if completed is None:
         completed = set()
     # FTP credentials must have the same root as the existing portfolio workflow.
@@ -217,6 +259,7 @@ def deploy(ftp, source, *, assets_only=False, admin_hash=None, completed=None):
         data = json.loads(body.getvalue())
     else:
         data = json.loads((source / 'data/public.json').read_text(encoding='utf-8'))
+    archive = pending_archive(ftp, source, data, close_season) if close_season is not None else None
     # The agenda belongs to its own workflow, even during a full ranking deployment.
     # Its absence is optional; the ranking's required dates still fail before any upload.
     sitemap = build_sitemap(source, data, agenda=read_live_agenda(ftp))
@@ -258,32 +301,16 @@ def deploy(ftp, source, *, assets_only=False, admin_hash=None, completed=None):
     for name in FILES[:-1] if assets_only else FILES:
         if name == 'sitemap.xml' or name in completed:
             continue  # The sitemap goes last. Reconnects resume after confirmed renames.
-        temporary = name + "." + uuid.uuid4().hex + ".tmp"
-        try:
-            with (source / name).open("rb") as file:
-                ftp.storbinary("STOR " + temporary, file)
-            ftp.rename(temporary, name)
-            completed.add(name)
-        except Exception:
-            print(f"FTP: no se confirmó {name}.", flush=True)
-            try:
-                ftp.delete(temporary)
-            except ftplib.all_errors:
-                pass
-            raise
-    temporary = 'sitemap.xml.' + uuid.uuid4().hex + '.tmp'
-    try:
-        ftp.storbinary('STOR ' + temporary, io.BytesIO(sitemap))
-        ftp.rename(temporary, 'sitemap.xml')
-    except Exception:
-        try:
-            ftp.delete(temporary)
-        except ftplib.all_errors:
-            pass
-        raise  # Do not silently report success with a stale sitemap.
+        with (source / name).open("rb") as file:
+            upload(ftp, name, file)
+        completed.add(name)
+    if archive is not None:
+        name, body = archive
+        upload(ftp, name, io.BytesIO(body))
+    upload(ftp, 'sitemap.xml', io.BytesIO(sitemap))
 
 
-def publish(source, *, assets_only, admin_hash):
+def publish(source, *, assets_only, admin_hash, close_season=None):
     # Checkpoints live only for this execution and only after the server acknowledges a rename.
     completed = set()
     max_attempts = 4 if assets_only else 1
@@ -296,7 +323,7 @@ def publish(source, *, assets_only, admin_hash):
                 phase = "autenticación"
                 ftp.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])
                 phase = "subida"
-                deploy(ftp, source, assets_only=assets_only, admin_hash=admin_hash, completed=completed)
+                deploy(ftp, source, assets_only=assets_only, admin_hash=admin_hash, completed=completed, close_season=close_season)
                 ftp.quit()
             return
         except (ftplib.Error, OSError, EOFError, ValueError) as error:
@@ -309,7 +336,10 @@ def publish(source, *, assets_only, admin_hash):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--assets-only", action="store_true", help="Publicar la página sin sustituir el corte de datos")
+    parser.add_argument("--close-season", type=int, help="Guardar una copia inmutable del corte final del año indicado")
     args = parser.parse_args()
+    if args.assets_only and args.close_season is not None:
+        parser.error('--close-season requiere publicar el corte final.')
     source = Path(__file__).resolve().parents[2] / "ranking-smash-ultimate"
     try:
         validate_study_data(json.loads((source / "data/analisis-torneos.json").read_text()))
@@ -335,7 +365,7 @@ def main():
     admin_hash = os.environ.get("SMASH_FEEDBACK_ADMIN_HASH", "")
     if not HASH_PATTERN.fullmatch(admin_hash):
         raise SystemExit("Falta el hash de acceso al panel de opiniones o tiene un formato inválido.")
-    publish(source, assets_only=args.assets_only, admin_hash=admin_hash)
+    publish(source, assets_only=args.assets_only, admin_hash=admin_hash, close_season=args.close_season)
     print("Smash GT publicado en su subcarpeta; " + ("corte de datos conservado." if args.assets_only else "datos reemplazados después de completar la subida."))
 
 
