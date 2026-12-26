@@ -2,9 +2,11 @@
 
 ## Bienvenida de la temporada 2027
 
-La portada tiene una presentación de 5,2 segundos dentro del hero, con fuegos artificiales y un duelo entre dos luchadores originales. Uno descarga un rayo y el otro levanta una defensa de bloques que se dispersa con el impacto. Los tags, cuando están disponibles, salen de los dos primeros puestos de Solo Guatemala del corte publicado. La bienvenida empieza al ver la cabecera en la temporada 2027, con una opción para saltarla y una versión estática para movimiento reducido.
+El hero reproduce la versión de 20 segundos que adjuntó el dueño con Eman en la segunda mitad. El archivo de publicación conserva los 1280 × 720, las 24 imágenes por segundo y la pista de audio original. El navegador empieza en silencio y ofrece «Activar sonido», «Silenciar» y «Saltar bienvenida». Con movimiento reducido se muestra un fotograma y un botón para iniciar el video.
 
-El navegador guarda `smashgt.welcome.2027` en el almacenamiento local al empezar la presentación. El JavaScript de la escena se carga bajo demanda. La implementación usa como base el cambio de temporada de medianoche del PR #150.
+El navegador guarda `smashgt.welcome.2027` al abrir la bienvenida por primera vez. El reproductor, el fotograma y el video se solicitan después de verificar la temporada y la visibilidad del hero. Al cerrar se libera el video. Se conserva la transición de medianoche del PR #150.
+
+Verificado en Chrome a 375 y 1440 px con la medianoche simulada, tanto con reproducción automática como con movimiento reducido. Los archivos del video están preparados en la rama local para su publicación.
 
 ## Cierre anual y selector de temporadas — 25/dic/2026
 

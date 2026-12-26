@@ -185,7 +185,7 @@ function renderSeasonLinks() {
 }
 const welcomeStorageKey = 'smashgt.welcome.2027';
 let loadingWelcome = false, welcomeObserver = null;
-function offerSeasonWelcome(live) {
+function offerSeasonWelcome() {
   if (loadingWelcome || welcomeObserver || activeSeason(null) !== 2027 || historicalSeason(requestedSeason) || document.hidden) return;
   const panel = $('#welcome-2027');
   if (!panel) return;
@@ -194,7 +194,7 @@ function offerSeasonWelcome(live) {
   } catch {
     return;
   }
-  const start = () => showSeasonWelcome(panel, live.localRanking?.players.slice(0, 2) ?? []);
+  const start = () => showSeasonWelcome(panel);
   if ('IntersectionObserver' in window) {
     welcomeObserver = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.intersectionRatio >= .25)) return;
@@ -207,15 +207,15 @@ function offerSeasonWelcome(live) {
     void start();
   }
 }
-async function showSeasonWelcome(panel, players) {
+async function showSeasonWelcome(panel) {
   loadingWelcome = true;
   try {
     if (localStorage.getItem(welcomeStorageKey)) return;
-    const {play} = await import('./bienvenida-2027.js?v=20261225-v2');
+    const {play} = await import('./bienvenida-2027.js?v=20261225-eman');
     const start = () => {
       if (localStorage.getItem(welcomeStorageKey) || document.hidden) return;
       localStorage.setItem(welcomeStorageKey, 'seen');
-      play(panel, players);
+      play(panel);
     };
     if (navigator.locks) await navigator.locks.request(welcomeStorageKey, start);
     else start();
@@ -475,7 +475,7 @@ async function refresh(asked=false) {
     $('#load-error').hidden = !archiveUnavailable;
     if (archiveUnavailable) $('#load-error').textContent = `No pudimos cargar la temporada ${requestedSeason}.`;
     failedChecks = 0;
-    offerSeasonWelcome(live);
+    offerSeasonWelcome();
   } catch {
     failedChecks++;
     if (latestSeason === null) {
