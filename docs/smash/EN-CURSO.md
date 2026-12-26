@@ -1,5 +1,11 @@
 # Cuentas, ranking e historial — 7 de octubre de 2026, Guatemala
 
+## Bienvenida de la temporada 2027
+
+La portada tiene una presentación de 5,2 segundos dentro del hero, con fuegos artificiales y un duelo entre dos luchadores originales. Uno descarga un rayo y el otro levanta una defensa de bloques que se dispersa con el impacto. Los tags, cuando están disponibles, salen de los dos primeros puestos de Solo Guatemala del corte publicado. La bienvenida empieza al ver la cabecera en la temporada 2027, con una opción para saltarla y una versión estática para movimiento reducido.
+
+El navegador guarda `smashgt.welcome.2027` en el almacenamiento local al empezar la presentación. El JavaScript de la escena se carga bajo demanda. La implementación usa como base el cambio de temporada de medianoche del PR #150.
+
 ## Cierre anual y selector de temporadas — 25/dic/2026
 
 El flujo de ranking programa dos ejecuciones el 1 de enero, a las 06:23 para el cierre y a las 08:23 para intentar el primer corte del nuevo año, en hora de Guatemala. Tras la medianoche, la primera ejecución que encuentre pendiente el cierre captura del 1/ene/2026 inclusive al 1/ene/2027 exclusivo. Usa el cálculo y la validación habitual para las dos vistas, publica el cierre y conserva una copia idéntica en `data/season-2026.json`. Un corte semanal de diciembre o un artefacto reanudado antes de la medianoche quedan fuera del archivo final. Un archivo confirmado no se sobrescribe.

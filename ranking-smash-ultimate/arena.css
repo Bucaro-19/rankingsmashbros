@@ -355,3 +355,39 @@ dialog > a { color: #ffe364; }
 }
 .smash-redesign .gt-brand .gt-mono{display:none}.smash-redesign .gt-brand .gt-logo{display:block;height:28px;width:auto}
 @media (max-width:700px){.smash-redesign .gt-brand .gt-mono{display:block}}
+
+
+.gt-hero.is-welcoming { position:relative; }
+.gt-hero.is-welcoming > :not(.new-year-welcome) { visibility:hidden; }
+.new-year-welcome {
+  position:absolute; inset:0; display:grid; justify-items:center; align-content:start;
+  isolation:isolate; background:#0B0F1A; overflow:hidden;
+}
+.new-year-welcome canvas { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
+.new-year-title {
+  margin-top:clamp(44px,10vh,112px); display:grid; gap:6px; justify-items:center;
+  color:#F4F1EA; line-height:1; text-align:center;
+}
+.new-year-title span { color:#9DD3F5; font-weight:800; font-size:12px; letter-spacing:.18em; text-transform:uppercase; }
+.new-year-title strong {
+  color:#FFD23F; font:900 clamp(88px,18vw,188px)/.78 'Big Shoulders Display',Impact,sans-serif;
+  text-shadow:4px 5px #0B0F1A; transform:skewX(-5deg);
+}
+.new-year-duelists {
+  position:absolute; inset:auto 8% 6% 8%; display:flex; justify-content:space-between; gap:14px;
+  color:#F4F1EA; min-width:0; font-weight:800;
+}
+.new-year-duelists span {
+  border-bottom:2px solid #49A6E9; background:#0B0F1A; padding:6px 10px;
+  max-width:46%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.new-year-duelists span + span { border-color:#F28BDA; margin-left:auto; }
+.new-year-welcome button {
+  position:absolute; top:12px; right:12px; min-height:44px; padding:0 12px;
+  border:1px solid #9AA3B5; background:#0B0F1A; color:#F4F1EA; font:700 13px 'Archivo',sans-serif;
+}
+.new-year-welcome button:focus-visible { outline:3px solid #FFD23F; outline-offset:3px; }
+@media(max-width:620px) {
+  .new-year-title { margin-top:clamp(66px,13vh,112px); }
+  .new-year-duelists { font-size:13px; }
+}
