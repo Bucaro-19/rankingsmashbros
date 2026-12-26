@@ -183,6 +183,48 @@ function renderSeasonLinks() {
   links.replaceChildren(...anchors);
   if (focused) anchors.find(link => link.href === focused)?.focus({preventScroll:true});
 }
+const welcomeStorageKey = 'smashgt.welcome.2027';
+let loadingWelcome = false, welcomeObserver = null;
+function offerSeasonWelcome(live) {
+  if (loadingWelcome || welcomeObserver || activeSeason(null) !== 2027 || historicalSeason(requestedSeason) || document.hidden) return;
+  const panel = $('#welcome-2027');
+  if (!panel) return;
+  try {
+    if (localStorage.getItem(welcomeStorageKey)) return;
+  } catch {
+    return;
+  }
+  const start = () => showSeasonWelcome(panel, live.localRanking?.players.slice(0, 2) ?? []);
+  if ('IntersectionObserver' in window) {
+    welcomeObserver = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.intersectionRatio >= .25)) return;
+      welcomeObserver.disconnect();
+      welcomeObserver = null;
+      if (!document.hidden) void start();
+    }, {threshold:.25});
+    welcomeObserver.observe(panel.closest('.gt-hero'));
+  } else {
+    void start();
+  }
+}
+async function showSeasonWelcome(panel, players) {
+  loadingWelcome = true;
+  try {
+    if (localStorage.getItem(welcomeStorageKey)) return;
+    const {play} = await import('./bienvenida-2027.js?v=20261225');
+    const start = () => {
+      if (localStorage.getItem(welcomeStorageKey) || document.hidden) return;
+      localStorage.setItem(welcomeStorageKey, 'seen');
+      play(panel, players);
+    };
+    if (navigator.locks) await navigator.locks.request(welcomeStorageKey, start);
+    else start();
+  } catch {
+    // A failed introduction should leave the ranking usable.
+  } finally {
+    loadingWelcome = false;
+  }
+}
 async function fetchCut(path, signal) {
   const response = await fetch(path, {cache:'no-cache', signal});
   if (!response.ok) throw new Error('Sin datos');
@@ -433,6 +475,7 @@ async function refresh(asked=false) {
     $('#load-error').hidden = !archiveUnavailable;
     if (archiveUnavailable) $('#load-error').textContent = `No pudimos cargar la temporada ${requestedSeason}.`;
     failedChecks = 0;
+    offerSeasonWelcome(live);
   } catch {
     failedChecks++;
     if (latestSeason === null) {
