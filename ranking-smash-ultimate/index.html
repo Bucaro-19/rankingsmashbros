@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="./top100.css?v=20261203">
   <link rel="stylesheet" href="./instagram.css?v=20261027-1">
   <script src="./instagram.js?v=20261027-1" defer></script>
-  <script src="./characters.js?v=20261006-design2" defer></script><script src="./podio.js?v=20261203-ordinales" defer></script><script src="./top100.js?v=20261203" defer></script><script src="./app.js?v=20261225-seasons" defer></script><script src="./cabecera.js?v=20261203-podio" defer></script><script src="./torneos-model.js?v=20261009-2" defer></script><script src="./agenda-franja.js?v=20261203-podio" defer></script><script src="./visita.js?v=20261007" data-page="inicio" defer></script>
+  <script src="./characters.js?v=20261006-design2" defer></script><script src="./podio.js?v=20261203-ordinales" defer></script><script src="./top100.js?v=20261203" defer></script><script src="./app.js?v=20261225-newyear" defer></script><script src="./cabecera.js?v=20261203-podio" defer></script><script src="./torneos-model.js?v=20261009-2" defer></script><script src="./agenda-franja.js?v=20261203-podio" defer></script><script src="./visita.js?v=20261007" data-page="inicio" defer></script>
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -66,7 +66,7 @@
   <main id="contenido">
     <section class="gt-hero" aria-labelledby="hero-title">
       <div class="hero-copy"><p id="hero-season" class="gt-kicker">Temporada 2026 · Ranking piloto</p><h1 id="hero-title">Los que<span>mandan</span><em>en el 502.</em></h1>
-        <div class="hero-stats" aria-label="Cobertura del ranking"><div><strong id="players-count">—</strong><span>clasificados</span></div><div><strong id="events-count">—</strong><span>torneos</span></div><div><strong id="sets-count">—</strong><span>sets jugados</span></div></div>
+        <div id="hero-stats" class="hero-stats" aria-label="Cobertura del ranking"><div><strong id="players-count">—</strong><span>clasificados</span></div><div><strong id="events-count">—</strong><span>torneos</span></div><div><strong id="sets-count">—</strong><span>sets jugados</span></div></div>
       </div>
       <button id="hero-player" class="hero-player" type="button" disabled aria-label="Ver al líder del ranking"><span class="hero-rank" aria-hidden="true">1</span><span id="hero-art" class="hero-art"></span><span class="hero-caption"><span class="hero-tag"><small>Líder de esta vista · piloto</small><strong id="hero-tag">Cargando…</strong></span><span class="hero-points"><b id="hero-points">—</b> PTS</span></span></button>
     </section>
@@ -84,6 +84,7 @@
       <nav id="season-links" class="scope-buttons season-links" aria-label="Temporadas del ranking" hidden></nav>
       <div class="cut-status"><div><strong id="data-status">Cargando ranking…</strong><p id="updated">Consultando el último corte disponible.</p></div><button id="refresh" type="button">Actualizar ↻</button></div>
       <p id="load-error" class="gt-error" role="alert" hidden></p><p id="scope-help" class="gt-note"></p>
+      <p id="year-wait" class="gt-note" role="status" hidden>La nueva temporada ya comenzó. En la pestaña del año anterior puedes consultar su clasificación.</p>
       <section id="podio" class="pd" hidden></section>
       <section id="clasificados" class="tp" aria-labelledby="tp-title"></section>
       <p id="list-note" class="gt-note"></p><p class="gt-note">Para clasificar: 2 torneos y 4 sets válidos. <span id="schedule-note">Ambas vistas se actualizan los domingos a las 00:00 de Guatemala. La publicación puede demorar.</span> <a href="./metodologia.html">Método y torneos ↗</a></p>

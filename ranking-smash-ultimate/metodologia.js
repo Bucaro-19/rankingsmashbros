@@ -70,7 +70,8 @@
   }
   async function refresh(quiet) {
     try {
-      const response=await fetch(season ? `./data/season-${season}.json` : './data/public.json',{cache:'no-cache'});
+      let response = await fetch(season ? `./data/season-${season}.json` : './data/public.json', {cache:'no-cache'});
+      if (season && response.status === 404) response = await fetch('./data/public.json', {cache:'no-cache'});
       if(!response.ok)throw new Error('Datos no disponibles');
       const bundle=await response.json();
       if (season && bundle.seasonYear !== season) throw new Error('Temporada no disponible');
