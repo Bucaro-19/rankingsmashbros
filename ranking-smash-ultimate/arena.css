@@ -381,7 +381,7 @@ dialog > a { color: #ffe364; }
   border-bottom:2px solid #49A6E9; background:#0B0F1A; padding:6px 10px;
   max-width:46%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
-.new-year-duelists span + span { border-color:#FFD23F; margin-left:auto; }
+.new-year-duelists span + span { border-color:#F28BDA; margin-left:auto; }
 .new-year-welcome button {
   position:absolute; top:12px; right:12px; min-height:44px; padding:0 12px;
   border:1px solid #9AA3B5; background:#0B0F1A; color:#F4F1EA; font:700 13px 'Archivo',sans-serif;

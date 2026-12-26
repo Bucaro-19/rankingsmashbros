@@ -211,7 +211,7 @@ async function showSeasonWelcome(panel, players) {
   loadingWelcome = true;
   try {
     if (localStorage.getItem(welcomeStorageKey)) return;
-    const {play} = await import('./bienvenida-2027.js?v=20261225');
+    const {play} = await import('./bienvenida-2027.js?v=20261225-v2');
     const start = () => {
       if (localStorage.getItem(welcomeStorageKey) || document.hidden) return;
       localStorage.setItem(welcomeStorageKey, 'seen');
