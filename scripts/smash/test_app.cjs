@@ -277,6 +277,15 @@ async function checkWelcomeBlockedAudio(mutedAutoplayAllowed) {
   tap(sound);
   assert.deepEqual(attempts.at(-1), {muted: false, userGesture: true});
   assert.equal(sound.textContent, 'Silenciar');
+  // The picture itself also turns the sound on, and a second tap on it never mutes.
+  tap(sound);
+  tap(video);
+  assert.deepEqual(attempts.at(-1), {muted: false, userGesture: true});
+  assert.equal(sound.className, '');
+  const played = attempts.length;
+  tap(video);
+  assert.equal(video.muted, false);
+  assert.equal(attempts.length, played);
   await new Promise(setImmediate);
   assert.equal(timers.size, 0);
 
