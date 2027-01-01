@@ -210,7 +210,7 @@ test('podium uses published points and previous places from the active scope and
   for (const id of ['2','1',null]) assert.equal(select(local,id,null).me,null);
 });
 
-test('welcome retries blocked audible playback directly from the play and sound buttons', async () => {
+async function checkWelcomeBlockedAudio(mutedAutoplayAllowed) {
   const script = fs.readFileSync(path.join(__dirname, '../../ranking-smash-ultimate/bienvenida-2027.js'), 'utf8');
   const hero = {classList: new Set()};
   hero.classList.remove = hero.classList.delete.bind(hero.classList);
@@ -227,17 +227,18 @@ test('welcome retries blocked audible playback directly from the play and sound 
     load() {},
     async play() {
       attempts.push({muted: this.muted, userGesture});
-      if (!userGesture) throw new DOMException('Autoplay blocked', 'NotAllowedError');
+      if (!userGesture && !(this.muted && mutedAutoplayAllowed)) {
+        throw new DOMException('Autoplay blocked', 'NotAllowedError');
+      }
       if (!this.playing) this.dispatchEvent(new Event('playing'));
       this.playing = true;
     },
   });
   const start = Object.assign(new EventTarget(), {hidden: true});
   const sound = Object.assign(new EventTarget(), {hidden: true});
-  const skip = new EventTarget();
   const controls = new Map([
     ['video', video], ['[data-welcome-start]', start],
-    ['[data-welcome-sound]', sound], ['[data-welcome-skip]', skip],
+    ['[data-welcome-sound]', sound],
   ]);
   const panel = {
     hidden: true,
@@ -253,16 +254,19 @@ test('welcome retries blocked audible playback directly from the play and sound 
 
   play(panel);
   await new Promise(setImmediate);
-  assert.deepEqual(attempts, [{muted: false, userGesture: false}]);
-  assert.equal(start.hidden, false);
-  assert.equal(sound.hidden, true);
+  assert.deepEqual(attempts, [
+    {muted: false, userGesture: false}, {muted: true, userGesture: false},
+  ]);
+  assert.equal(start.hidden, mutedAutoplayAllowed);
+  assert.equal(sound.hidden, !mutedAutoplayAllowed);
+  if (mutedAutoplayAllowed) assert.equal(sound.textContent, 'Activar sonido');
 
   function tap(button) {
     userGesture = true;
     button.dispatchEvent(new Event('click'));
     userGesture = false;
   }
-  tap(start);
+  tap(mutedAutoplayAllowed ? sound : start);
   assert.deepEqual(attempts.at(-1), {muted: false, userGesture: true});
   assert.equal(sound.hidden, false);
   assert.equal(sound.textContent, 'Silenciar');
@@ -280,4 +284,14 @@ test('welcome retries blocked audible playback directly from the play and sound 
   assert.equal(panel.hidden, true);
   assert.equal(hero.classList.has('is-welcoming'), false);
   assert.equal(video.hasAttribute('src'), false);
+}
+
+test('welcome autoplays silently when the browser blocks sound, then unmutes on tap', async () => {
+  await checkWelcomeBlockedAudio(true);
+  const html = fs.readFileSync(path.join(__dirname, '../../ranking-smash-ultimate/index.html'), 'utf8');
+  assert.doesNotMatch(html, /data-welcome-skip/);
+});
+
+test('welcome offers audible playback on tap if the browser blocks all autoplay', async () => {
+  await checkWelcomeBlockedAudio(false);
 });
