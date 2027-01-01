@@ -370,3 +370,19 @@ dialog > a { color: #ffe364; }
   background:#0B0F1A; color:#F4F1EA; font:700 13px 'Archivo',sans-serif;
 }
 .new-year-actions button:focus-visible { outline:3px solid #FFD23F; outline-offset:3px; }
+
+/* Portada antes del primer corte: el #1 por desbloquear */
+.smash-redesign .hero-copy h1.is-question { line-height:.98; }
+.hero-mystery .pd-sil { right:auto; left:2%; bottom:-6%; height:104%; filter:drop-shadow(-18px 0 0 #F4F1EA); }
+.hero-mystery .pd-ask { right:auto; left:56%; top:40%; font-size:clamp(200px,24vw,340px); -webkit-text-stroke-width:16px; }
+.hero-mystery .pd-mystery { z-index:auto; }
+.hero-mystery .hero-tag { background:#FFD23F; color:#0B0F1A; }
+.hero-mystery .hero-tag small { color:#0B0F1A; }
+.hero-mystery .hero-rank { color:transparent; -webkit-text-stroke:3px #0b0f1a59; opacity:1; }
+@media(max-width:620px) { #hero-goals { flex-wrap:nowrap; gap:12px; justify-content:space-between; } #hero-goals span { font-size:11px; letter-spacing:.06em; } }
+.hero-player.is-sealed .hero-art>img { filter:brightness(0) drop-shadow(-18px 0 0 #F4F1EA); }
+.hero-player.is-sealed .hero-caption { opacity:0; }
+.hero-player.is-unsealing .hero-art>img { animation:hero-open 1.1s cubic-bezier(.16,1,.3,1) both; }
+.hero-player.is-unsealing .hero-caption { animation:hero-caption .6s .45s cubic-bezier(.16,1,.3,1) both; }
+@keyframes hero-open { 0% { filter:brightness(0) drop-shadow(-18px 0 0 #F4F1EA); transform:scale(1.06); } 35% { filter:brightness(2.4) drop-shadow(-18px 0 0 #F4F1EA); } 100% { filter:drop-shadow(-18px 0 0 #0B0F1A); transform:none; } }
+@keyframes hero-caption { from { transform:translateX(-28px); opacity:0; } to { transform:none; opacity:1; } }

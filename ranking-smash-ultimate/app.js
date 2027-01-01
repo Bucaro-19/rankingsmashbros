@@ -263,14 +263,25 @@ function playerSub(player) { return [mainList(player)[0]?.name || 'Main sin regi
 function openFrom(player) { return ()=>openPlayer(player); }
 function openingState(opening) {
   for (const id of ['hero-player', 'hero-stats', 'clasificados', 'list-note']) $('#'+id).hidden = opening;
-  $('#year-wait').hidden = !opening;
+  for (const id of ['hero-mystery', 'hero-goals', 'year-wait']) $('#'+id).hidden = !opening;
+  $('#schedule-note').parentElement.hidden = opening;
+  const title = $('#hero-title');
+  title.classList.toggle('is-question', opening);
+  title.firstChild.textContent = opening ? '¿Quién' : 'Los que';
+  title.querySelector('span').textContent = opening ? 'mandará' : 'mandan';
+  title.querySelector('em').textContent = opening ? 'en el 502?' : 'en el 502.';
 }
 function renderWaitingSeason() {
   openingState(true);
   renderSeasonLinks();
   $('#hero-season').textContent = `Temporada ${latestSeason} · Primer corte pendiente`;
-  $('#ticker-track').replaceChildren(element('span', `Ranking Smash Bros · Temporada ${latestSeason}`));
-  $('#podio').hidden = true;
+  const text = `¿Quién será el #1 de ${latestSeason}?  ✦  2 torneos y 4 sets válidos para clasificar  ✦  El podio está por desbloquear  ✦  `.repeat(3);
+  const copy = element('span', text);
+  copy.setAttribute('aria-hidden', 'true');
+  $('#ticker-track').replaceChildren(element('span', text), copy);
+  $('#hero-silhouette').innerHTML = RSBPodio.mystery(1);
+  $('#podio').hidden = false;
+  renderPodium();
   $('#scope-local').disabled = $('#scope-combined').disabled = true;
   $('#refresh').hidden = false;
   $('#data-status').textContent = `Temporada ${latestSeason}`;
@@ -280,6 +291,19 @@ function renderWaitingSeason() {
   document.querySelectorAll('a[href^="./metodologia.html"]').forEach(link => {
     link.href = methodologyUrl(false, latestSeason, link.hash);
   });
+}
+// The year that just closed still holds the places nobody has earned yet.
+function closingPodium() {
+  if (closing?.seasonYear !== latestSeason - 1) return null;
+  const data = chooseSnapshot(closing, includeInternational || !closing.localRanking);
+  return {season:data.seasonYear, final:finalCut(data),
+    url:`./?season=${data.seasonYear}${includeInternational ? '&scope=international' : ''}#ranking`,
+    top:podiumData(data, null, null).top.map(({rank, tag, points, mainIcon}) => ({rank, tag, points, mainIcon}))};
+}
+function finalCut(data) {
+  const year = data.seasonYear;
+  return data.seasonLabel === `01/01/${year} – 31/12/${year}`
+    && Date.parse(data.generatedAt) >= Date.parse(`${year + 1}-01-01T00:00:00-06:00`);
 }
 function renderHero() {
   const player=snapshot.players[0];
@@ -291,6 +315,7 @@ function renderHero() {
   $('#hero-art').replaceChildren(imageNode(mainList(player)[0]?.name,'portrait',player.tag));
   $('#hero-player').setAttribute('aria-label',`Ver detalle de ${player.tag}, puesto 1`);
   $('#hero-player').onclick=openFrom(player);
+  RSBPodio.unlockHero($('#hero-player'), historicalSeason(snapshot.seasonYear) ? null : snapshot.seasonYear);
   const text=snapshot.players.slice(0,10).map(p=>`#${String(p.rank).padStart(2,'0')} ${p.tag} · ${p.rating} pts ${movement(p).text}`).join('  ✦  ')+'  ✦  ';
   const copy=element('span',text);copy.setAttribute('aria-hidden','true');
   $('#ticker-track').replaceChildren(element('span',text),copy);
@@ -315,15 +340,20 @@ function podiumData(data, playerId, nextTournament) {
     methodologyUrl:methodologyUrl(local, data.seasonYear)
   };
 }
-let podiumPlayerId = null, podiumTournament = null, lastPodium = '';
+let podiumPlayerId = null, podiumTournament = null, lastPodium = '', closing = null;
 function renderPodium() {
   const root = $('#podio');
-  if (!root || root.hidden || !snapshot || typeof RSBPodio === 'undefined') return;
-  const data = podiumData(snapshot, podiumPlayerId, podiumTournament);
+  if (!root || root.hidden || typeof RSBPodio === 'undefined') return;
+  const data = snapshot ? podiumData(snapshot, podiumPlayerId, podiumTournament)
+    : {season:latestSeason, agendaUrl:'./torneos.html', nextTournament:podiumTournament,
+      methodologyUrl:methodologyUrl(!includeInternational, latestSeason), last:closingPodium()};
+  // An archived year always opens with every place already earned.
+  if (snapshot && !historicalSeason(snapshot.seasonYear)) data.unlockSeason = snapshot.seasonYear;
   const key = JSON.stringify(data);
   if (key === lastPodium) return;
   const focused = root.contains(document.activeElement) ? document.activeElement : null;
-  RSBPodio.render(root, data);
+  if (snapshot) RSBPodio.render(root, data);
+  else RSBPodio.renderWaiting(root, data);
   if (focused) {
     const target = [...root.querySelectorAll('button,a')].find(control =>
       focused.dataset.playerId ? control.dataset.playerId === focused.dataset.playerId && control.className === focused.className
@@ -352,6 +382,7 @@ function top100Data(data, playerId) {
 
 function updatePodiumVisibility(filtering) {
   const podium = $('#podio');
+  if (!snapshot) return;
   podium.hidden = filtering || !snapshot?.rankingComputed;
   if (!podium.hidden) renderPodium();
 }
@@ -395,8 +426,7 @@ function render() {
   renderSeasonLinks();
   $('#refresh').hidden = viewingArchive;
   const year = snapshot.seasonYear;
-  const final = viewingArchive || (snapshot.seasonLabel === `01/01/${year} – 31/12/${year}`
-    && Date.parse(snapshot.generatedAt) >= Date.parse(`${year + 1}-01-01T00:00:00-06:00`));
+  const final = viewingArchive || finalCut(snapshot);
   let schedule = 'Ambas vistas se actualizan los domingos a las 00:00 de Guatemala. La publicación puede demorar.';
   if (archived) schedule = final ? 'El selector permite volver al ranking vigente.' : 'El cierre anual está pendiente de publicación.';
   $('#schedule-note').textContent = schedule;
@@ -443,6 +473,7 @@ async function refresh(asked=false) {
     const live = await fetchCut('./data/public.json', controller.signal);
     const lastSeason = latestSeason;
     latestSeason = activeSeason(live.seasonYear);
+    closing = live.seasonYear < latestSeason ? live : null;
     let next = live.seasonYear === latestSeason ? live : null;
     let archiveUnavailable = false;
 

@@ -1,5 +1,17 @@
 # Cuentas, ranking e historial — 7 de octubre de 2026, Guatemala
 
+## Podio por desbloquear al empezar la temporada — 1/ene/2027
+
+Pedido del dueño: la portada de 2027 se veía vacía mientras no hay clasificados. Diseño e implementación de Claude Code en `feat/podio-por-desbloquear`, sobre los componentes del podio.
+
+- **Espera** (`renderWaitingSeason`): la portada pregunta «¿Quién mandará en el 502?» con el #1 como silueta. `RSBPodio.renderWaiting` muestra los tres puestos bloqueados, cómo se abre un puesto y el podio del año que cerró, tomado de `public.json` mientras siga publicado el corte de 2026 (`closingPodium`). Cuando el corte vigente ya es de 2027 ese bloque desaparece.
+- **Desbloqueo**: `podiumData` no cambia. `renderPodium` agrega `unlockSeason` solo en la temporada vigente. Cada puesto que gana un clasificado se abre del tercero al primero cuando el podio entra en pantalla, una vez por navegador y temporada (`localStorage` `smashgt.podio.{año}`, lista de puestos vistos; el 0 es la portada). Un puesto que se llene después se abre en ese momento. Los puestos sin dueño siguen bloqueados.
+- Los archivos de años anteriores, el movimiento reducido y los navegadores sin almacenamiento muestran el podio abierto. La carta real está en el HTML desde el inicio, debajo de una tapa decorativa.
+- `assets/siluetas/`: ocho siluetas WebP (unos 6 KB cada una) derivadas de los retratos existentes. Rotan en orden fijo y no anticipan a ningún jugador.
+- Sin cambios en el cálculo, `public.json`, la base ni la bienvenida en video.
+
+Pruebas: `test_podio.cjs` (nuevo, en CI), `test_app.cjs` y Chrome a 375 y 1280 px con cortes inventados de 0, 1 y 3 clasificados y con `?season=2026`.
+
 ## Bienvenida de la temporada 2027
 
 El hero reproduce la versión de 20 segundos que adjuntó el dueño con Eman en la segunda mitad. El archivo de publicación conserva los 1280 × 720, las 24 imágenes por segundo y la pista de audio original. La bienvenida intenta reproducirse con sonido. Si el navegador exige un gesto, o si se prefiere movimiento reducido, muestra el fotograma con «Reproducir con sonido» y «Saltar bienvenida». Al quitar el silencio, el mismo clic vuelve a pedir la reproducción para que funcione en navegadores móviles.

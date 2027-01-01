@@ -21,14 +21,14 @@
   <meta name="twitter:image" content="https://rankingsmashbros.com/assets/smash-gt-social.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;800;900&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./arena.css?v=20261225-video">
+  <link rel="stylesheet" href="./arena.css?v=20270101-desbloqueo">
   <link rel="preload" href="./data/agenda.json" as="fetch" crossorigin>
   <link rel="stylesheet" href="./agenda-franja.css?v=20261203">
-  <link rel="stylesheet" href="./podio.css?v=20261203-ordinales">
+  <link rel="stylesheet" href="./podio.css?v=20270101-desbloqueo">
   <link rel="stylesheet" href="./top100.css?v=20261203">
   <link rel="stylesheet" href="./instagram.css?v=20261027-1">
   <script src="./instagram.js?v=20261027-1" defer></script>
-  <script src="./characters.js?v=20261006-design2" defer></script><script src="./podio.js?v=20261203-ordinales" defer></script><script src="./top100.js?v=20261203" defer></script><script src="./app.js?v=20270101-audio" defer></script><script src="./cabecera.js?v=20261203-podio" defer></script><script src="./torneos-model.js?v=20261009-2" defer></script><script src="./agenda-franja.js?v=20261203-podio" defer></script><script src="./visita.js?v=20261007" data-page="inicio" defer></script>
+  <script src="./characters.js?v=20261006-design2" defer></script><script src="./podio.js?v=20270101-desbloqueo" defer></script><script src="./top100.js?v=20261203" defer></script><script src="./app.js?v=20270101-desbloqueo" defer></script><script src="./cabecera.js?v=20261203-podio" defer></script><script src="./torneos-model.js?v=20261009-2" defer></script><script src="./agenda-franja.js?v=20261203-podio" defer></script><script src="./visita.js?v=20261007" data-page="inicio" defer></script>
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -67,7 +67,9 @@
     <section class="gt-hero" aria-labelledby="hero-title">
       <div class="hero-copy"><p id="hero-season" class="gt-kicker">Temporada 2026 · Ranking piloto</p><h1 id="hero-title">Los que<span>mandan</span><em>en el 502.</em></h1>
         <div id="hero-stats" class="hero-stats" aria-label="Cobertura del ranking"><div><strong id="players-count">—</strong><span>clasificados</span></div><div><strong id="events-count">—</strong><span>torneos</span></div><div><strong id="sets-count">—</strong><span>sets jugados</span></div></div>
+        <div id="hero-goals" class="hero-stats" aria-label="Cómo va la temporada" hidden><div><strong>0/3</strong><span>puestos abiertos</span></div><div><strong>2</strong><span>torneos mínimo</span></div><div><strong>4</strong><span>sets mínimo</span></div></div>
       </div>
+      <div id="hero-mystery" class="hero-player hero-mystery" hidden><span class="hero-rank" aria-hidden="true">1</span><span id="hero-silhouette" class="hero-art"></span><span class="hero-caption"><span class="hero-tag"><small id="hero-mystery-season">Puesto #1 · por desbloquear</small><strong>¿Quién será?</strong></span><span class="hero-points"><b aria-hidden="true">???</b> PTS</span></span></div>
       <button id="hero-player" class="hero-player" type="button" disabled aria-label="Ver al líder del ranking"><span class="hero-rank" aria-hidden="true">1</span><span id="hero-art" class="hero-art"></span><span class="hero-caption"><span class="hero-tag"><small>Líder de esta vista · piloto</small><strong id="hero-tag">Cargando…</strong></span><span class="hero-points"><b id="hero-points">—</b> PTS</span></span></button>
       <aside id="welcome-2027" class="new-year-welcome" aria-label="Bienvenida a 2027" hidden>
         <video playsinline preload="none" aria-label="Video de bienvenida a la temporada 2027"></video>

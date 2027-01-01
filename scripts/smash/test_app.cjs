@@ -281,3 +281,16 @@ test('welcome retries blocked audible playback directly from the play and sound 
   assert.equal(hero.classList.has('is-welcoming'), false);
   assert.equal(video.hasAttribute('src'), false);
 });
+
+test('the waiting podium recalls only the season that just closed', () => {
+  const run = (closing, latest) => vm.runInNewContext(helpers + `\nclosing=input; latestSeason=${latest}; includeInternational=true; closingPodium();`,
+    {input:closing, characterAsset:()=>null});
+  const closed = {...fixture(), seasonYear:2026, seasonLabel:'01/01/2026 – 31/12/2026', generatedAt:'2027-01-01T15:00:00Z'};
+  const last = run(closed, 2027);
+  assert.equal(last.final, true);
+  assert.equal(last.url, './?season=2026&scope=international#ranking');
+  assert.deepEqual(Array.from(last.top, player => player.rank), [1,2,3]);
+  assert.equal(run({...closed, generatedAt:'2026-12-27T12:00:00Z', seasonLabel:'01/01/2026 – 27/12/2026'}, 2027).final, false);
+  assert.equal(run(closed, 2028), null);
+  assert.equal(run(null, 2027), null);
+});
