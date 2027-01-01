@@ -209,3 +209,75 @@ test('podium uses published points and previous places from the active scope and
   assert.equal(guatemala.local,true);
   for (const id of ['2','1',null]) assert.equal(select(local,id,null).me,null);
 });
+
+test('welcome retries blocked audible playback directly from the play and sound buttons', async () => {
+  const script = fs.readFileSync(path.join(__dirname, '../../ranking-smash-ultimate/bienvenida-2027.js'), 'utf8');
+  const hero = {classList: new Set()};
+  hero.classList.remove = hero.classList.delete.bind(hero.classList);
+
+  const document = Object.assign(new EventTarget(), {activeElement: null});
+  const attempts = [];
+  const timers = new Set();
+  let userGesture = false;
+  const video = Object.assign(new EventTarget(), {
+    muted: true, playing: false,
+    hasAttribute(name) { return Object.hasOwn(this, name); },
+    removeAttribute(name) { delete this[name]; },
+    pause() { this.playing = false; },
+    load() {},
+    async play() {
+      attempts.push({muted: this.muted, userGesture});
+      if (!userGesture) throw new DOMException('Autoplay blocked', 'NotAllowedError');
+      if (!this.playing) this.dispatchEvent(new Event('playing'));
+      this.playing = true;
+    },
+  });
+  const start = Object.assign(new EventTarget(), {hidden: true});
+  const sound = Object.assign(new EventTarget(), {hidden: true});
+  const skip = new EventTarget();
+  const controls = new Map([
+    ['video', video], ['[data-welcome-start]', start],
+    ['[data-welcome-sound]', sound], ['[data-welcome-skip]', skip],
+  ]);
+  const panel = {
+    hidden: true,
+    closest: () => hero,
+    querySelector: selector => controls.get(selector),
+    contains: () => false,
+  };
+  const play = vm.runInNewContext(script.replace('export function', 'function') + '\nplay;', {
+    document, matchMedia: () => ({matches: false}),
+    setTimeout: () => { const timer = Symbol(); timers.add(timer); return timer; },
+    clearTimeout: timer => timers.delete(timer),
+  });
+
+  play(panel);
+  await new Promise(setImmediate);
+  assert.deepEqual(attempts, [{muted: false, userGesture: false}]);
+  assert.equal(start.hidden, false);
+  assert.equal(sound.hidden, true);
+
+  function tap(button) {
+    userGesture = true;
+    button.dispatchEvent(new Event('click'));
+    userGesture = false;
+  }
+  tap(start);
+  assert.deepEqual(attempts.at(-1), {muted: false, userGesture: true});
+  assert.equal(sound.hidden, false);
+  assert.equal(sound.textContent, 'Silenciar');
+
+  tap(sound);
+  assert.equal(video.muted, true);
+  assert.equal(sound.textContent, 'Activar sonido');
+  tap(sound);
+  assert.deepEqual(attempts.at(-1), {muted: false, userGesture: true});
+  assert.equal(sound.textContent, 'Silenciar');
+  await new Promise(setImmediate);
+  assert.equal(timers.size, 0);
+
+  video.dispatchEvent(new Event('ended'));
+  assert.equal(panel.hidden, true);
+  assert.equal(hero.classList.has('is-welcoming'), false);
+  assert.equal(video.hasAttribute('src'), false);
+});
