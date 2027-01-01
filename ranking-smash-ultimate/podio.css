@@ -70,17 +70,40 @@
 .pd-step sup{font-size:.65em;line-height:0;vertical-align:super;text-transform:none}
 .pd-p1 .pd-step{height:64px}.pd-p2 .pd-step{height:44px}.pd-p3 .pd-step{height:30px}
 
-/* Puesto libre (menos de 3 clasificados) */
-.pd-empty .pd-art{background:#0B0F1A;border:2px dashed var(--tier);box-shadow:none;box-sizing:border-box;display:grid;place-items:center}
-.pd-empty .pd-num{-webkit-text-stroke-color:rgba(224,145,90,.35)}
-.pd-art .pd-q{position:absolute;right:15%;top:22%;z-index:1;font-family:'Big Shoulders Display',sans-serif;font-weight:900;font-size:96px;color:var(--tier)}
-.pd-empty .pd-art .pd-q{position:relative;right:auto;top:auto}
-.pd-empty .pd-info .pd-tag,.pd-empty .pd-info .pd-badge{margin-right:0}
-.pd-empty .pd-info{border-top-style:dashed}
-.pd-empty .pd-badge{background:transparent;border:1px solid var(--tier);color:var(--tier);transform:none}
-.pd-empty .pd-step{background:transparent;border:2px dashed var(--tier);box-sizing:border-box;color:var(--tier)}
-.pd-empty p{margin:0;font-size:13px;line-height:1.45;color:#C9CED8}
-.pd-empty .pd-link{display:flex;align-items:center;min-height:44px;font-size:14px;font-weight:700}
+/* Retrato que no cargó */
+.pd-art .pd-q{position:absolute;right:15%;top:22%;z-index:1;font-family:'Big Shoulders Display',sans-serif;font-weight:900;font-size:96px;color:#0B0F1A}
+
+/* Puesto por desbloquear: silueta cambiante y «?». También cubre la carta antes de abrirla. */
+.pd-mystery{position:absolute;inset:0;z-index:1;display:block}
+.pd-sil{position:absolute;right:-4%;bottom:-8%;height:112%;aspect-ratio:1;filter:drop-shadow(-8px 0 0 #F4F1EA)}
+.pd-sil i{display:block;width:100%;height:100%;background:#0B0F1A;-webkit-mask:var(--sil) center/contain no-repeat;mask:var(--sil) center/contain no-repeat}
+.pd-ask{position:absolute;right:22%;top:50%;font-family:'Big Shoulders Display',sans-serif;font-weight:900;font-size:150px;line-height:1;color:#FFD23F;-webkit-text-stroke:10px #0B0F1A;paint-order:stroke fill;transform:translateY(-50%);animation:pdAsk 2.4s ease-in-out infinite}
+.pd-p1 .pd-ask{font-size:200px}.pd-p2 .pd-ask{animation-delay:-.8s}.pd-p3 .pd-ask{animation-delay:-1.6s}
+.pd-mystery.is-swapping .pd-sil i{animation:pdSwap .3s steps(4) both}
+.pd-wait .pd-pts b,.pd-half .pd-pts b{letter-spacing:.04em}
+.pd-row :is(.pd-wait,.pd-half) .pd-info :is(.pd-tag,.pd-badge){margin-right:0}
+.pd-how{margin:0;max-width:68ch;font-size:15px;line-height:1.5;color:#C9CED8}
+.pd .pd-last{border-left-color:#49A6E9}
+.pd-last .pd-row2 img{flex:none;width:32px;height:32px;object-fit:contain}
+.pd .pd-last .pd-row2{color:#F4F1EA}
+.pd-last .pd-t1 .pd-n{background:#FFD23F;color:#0B0F1A}.pd-last .pd-t2 .pd-n{background:#C9CED8;color:#0B0F1A}.pd-last .pd-t3 .pd-n{background:#E0915A;color:#0B0F1A}
+
+/* Desbloqueo: la carta tiembla, un corte la parte en dos y el retrato pasa de silueta a color */
+.pd-card{position:relative}
+.pd-cover{position:absolute;inset:0;z-index:6;overflow:visible}
+.pd-half{position:absolute;inset:0;display:flex;flex-direction:column;background:#121829;clip-path:polygon(0 0,100% 0,100% 38%,0 62%)}
+.pd-half--b{clip-path:polygon(0 62%,100% 38%,100% 100%,0 100%)}
+.pd-half .pd-art{flex:none}.pd-half .pd-info{flex:1}
+.pd-slash{position:absolute;left:-12%;right:-12%;top:50%;height:6px;background:#F4F1EA;transform:rotate(-16deg) scaleX(0);opacity:0}
+.pd-card:is(.is-locked,.is-opening,.is-open){animation:none}
+.pd-card.is-shaking{animation:pdShake .56s linear both}
+.is-opening .pd-slash{animation:pdSlash .42s cubic-bezier(.16,1,.3,1) both}
+.is-opening .pd-half{animation:pdHalfUp .7s .12s cubic-bezier(.5,0,.75,0) both}
+.is-opening .pd-half--b{animation-name:pdHalfDown}
+.is-opening .pd-portrait{animation:pdReveal .9s .2s cubic-bezier(.16,1,.3,1) both}
+.is-opening>.pd-info>*:not(.pd-medal){animation:pdDrop .5s .42s cubic-bezier(.16,1,.3,1) both}
+.pd-confetti{position:absolute;left:50%;top:38%;z-index:8;pointer-events:none}
+.pd-confetti i{position:absolute;width:14px;height:8px;animation:pdBurst 1.4s cubic-bezier(.16,1,.3,1) both}
 
 /* La pelea por el podio */
 .pd-chase{display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;background:#121829;border-left:4px solid #FFD23F}
@@ -108,6 +131,16 @@
 @keyframes pdSwing{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
 @keyframes pdTw{0%,100%{opacity:0;transform:scale(.2) rotate(0)}45%{opacity:1;transform:scale(1) rotate(45deg)}65%{opacity:.6;transform:scale(.7) rotate(70deg)}}
 
+@keyframes pdAsk{0%,100%{transform:translateY(-50%) rotate(-5deg)}50%{transform:translateY(-56%) rotate(5deg) scale(1.06)}}
+@keyframes pdSwap{0%{transform:translateX(-9%) skewX(-14deg);clip-path:inset(0 0 62% 0)}35%{transform:translateX(7%) skewX(10deg);clip-path:inset(30% 0 24% 0)}70%{transform:translateX(-4%);clip-path:inset(12% 0 0 0)}100%{transform:none;clip-path:none}}
+@keyframes pdShake{0%,100%{transform:none}12%{transform:translate(-5px,2px) rotate(-.8deg)}26%{transform:translate(6px,-3px) rotate(1deg)}42%{transform:translate(-7px,-2px) rotate(-1.2deg)}58%{transform:translate(7px,3px) rotate(1.2deg)}76%{transform:translate(-4px,1px) rotate(-.6deg)}}
+@keyframes pdSlash{0%{transform:rotate(-16deg) scaleX(0);opacity:1}60%{transform:rotate(-16deg) scaleX(1);opacity:1}100%{transform:rotate(-16deg) scaleX(1);opacity:0}}
+@keyframes pdHalfUp{to{transform:translate(-9%,-46%) rotate(-7deg);opacity:0}}
+@keyframes pdHalfDown{to{transform:translate(9%,46%) rotate(6deg);opacity:0}}
+@keyframes pdReveal{0%{filter:brightness(0) drop-shadow(-10px 0 0 rgba(11,15,26,.85));transform:translateX(12%) scale(1.12)}45%{filter:brightness(2.2) drop-shadow(-10px 0 0 rgba(11,15,26,.85))}100%{filter:drop-shadow(-10px 0 0 rgba(11,15,26,.85));transform:none}}
+@keyframes pdDrop{from{transform:translateX(-18px);opacity:0}to{transform:none;opacity:1}}
+@keyframes pdBurst{0%{transform:translate(0,0) rotate(0) skewX(-20deg);opacity:1}70%{opacity:1}100%{transform:translate(var(--x),calc(var(--y) + 90px)) rotate(var(--r)) skewX(-20deg);opacity:0}}
+
 /* Móvil: #1 a lo ancho, #2 y #3 lado a lado, sin escalones */
 @container (max-width:759px){
   .pd-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
@@ -122,5 +155,8 @@
   .pd-p2 .pd-info,.pd-p3 .pd-info{padding:10px 10px 12px;gap:6px}
   .pd-p2 .pd-medal,.pd-p3 .pd-medal{width:30px;right:8px;top:-10px}
   .pd-hide-sm{display:none!important}
+  .pd-row{align-items:stretch}.pd-info{flex:1}
+  .pd-ask{font-size:96px;-webkit-text-stroke-width:8px}.pd-p1 .pd-ask{font-size:150px}
+  .pd-p2 .pd-sil,.pd-p3 .pd-sil{right:-12%}
 }
-@media (prefers-reduced-motion:reduce){.pd-card,.pd-shine,.pd-crown,.pd-medal,.pd-spark{animation:none!important}.pd-shine{display:none}.pd-spark{opacity:.7}}
+@media (prefers-reduced-motion:reduce){.pd-card,.pd-shine,.pd-crown,.pd-medal,.pd-spark,.pd-ask,.pd-sil i{animation:none!important}.pd-shine{display:none}.pd-spark{opacity:.7}}
