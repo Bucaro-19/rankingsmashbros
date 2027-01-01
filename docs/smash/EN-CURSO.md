@@ -6,7 +6,7 @@ El hero reproduce la versión de 20 segundos que adjuntó el dueño con Eman en 
 
 El navegador guarda `smashgt.welcome.2027` al abrir la bienvenida por primera vez. El reproductor, el fotograma y el video se solicitan después de verificar la temporada y la visibilidad del hero. Al cerrar se libera el video. Se conserva la transición de medianoche del PR #150.
 
-Verificado en Chrome a 375 y 1440 px con la medianoche simulada, tanto con reproducción automática como con movimiento reducido. Los archivos del video están preparados en la rama local para su publicación.
+Verificado en Chrome a 375 y 1440 px con la medianoche simulada, tanto con reproducción automática como con movimiento reducido. El despliegue del 31/dic se ejecuta con `assets_only=true` tras verificar la CI. Dos pruebas del piloto de Legends 7 fijan el reloj del ejemplo a 2026 para conservar la misma validación en Python y PHP cuando el servidor de CI ya está en 2027 UTC.
 
 ## Cierre anual y selector de temporadas — 25/dic/2026
 

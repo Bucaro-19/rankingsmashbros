@@ -45,13 +45,20 @@ class Source:
         return out
 
 
+def capture_2026(source):
+    # Legends 7 snapshots belong to the 2026 pilot, regardless of the CI runner's date.
+    with mock.patch.object(sync, 'datetime', wraps=datetime) as capture_clock:
+        capture_clock.now.return_value = datetime.fromtimestamp(NOW, timezone.utc)
+        return sync.capture(source, 1687524)
+
+
 class Contracts(unittest.TestCase):
     def test_capture_actual_schema_list_groups_and_bounded_hidden_roster(self):
         from graphql import parse
         parse(sync.META);parse(sync.ROSTER)
-        c=Source();p=sync.capture(c,1687524);self.assertEqual((c.calls,len(p['groups'])),(2,2));self.assertTrue(bridge(dict(mode='validate',p=p))['ok'])
-        c=Source(hidden=True);p=sync.capture(c,1687524);self.assertEqual(c.calls,1);self.assertEqual(p['registrationState'],'unavailable');self.assertEqual(p['groups'],[])
-        with self.assertRaises(sync.APIError):sync.capture(Source(fail=True),1687524)
+        c=Source();p=capture_2026(c);self.assertEqual((c.calls,len(p['groups'])),(2,2));self.assertTrue(bridge(dict(mode='validate',p=p))['ok'])
+        c=Source(hidden=True);p=capture_2026(c);self.assertEqual(c.calls,1);self.assertEqual(p['registrationState'],'unavailable');self.assertEqual(p['groups'],[])
+        with self.assertRaises(sync.APIError):capture_2026(Source(fail=True))
     def test_independent_pagination_ignores_exhausted_connection_without_losing_rows(self):
         class Pages(Source):
             def query(self,q,v):
@@ -68,7 +75,7 @@ class Contracts(unittest.TestCase):
                         d[k]['sets']['pageInfo']=dict(total=3,totalPages=2)
                         d[k]['sets']['nodes']=d[k]['sets']['nodes'][2:]
                 return d
-        p=sync.capture(Pages(),1687524);self.assertEqual((len(p['groups'][0]['seeds']),len(p['groups'][0]['sets'])),(4,3))
+        p=capture_2026(Pages());self.assertEqual((len(p['groups'][0]['seeds']),len(p['groups'][0]['sets'])),(4,3))
     def test_signed_receiver_stores_private_file_without_database_configuration(self):
         import socket,shutil,time,urllib.request,urllib.error
         from publish_sql import signature
