@@ -1,5 +1,11 @@
 # Cuentas, ranking e historial — 7 de octubre de 2026, Guatemala
 
+## Sonido de la bienvenida en el celular — 1/ene/2027
+
+Falla reportada por el dueño: en el celular no se podía activar el sonido. El código del botón estaba bien. El panel ocupaba todo el alto de la portada (888 px tras #154) y el botón quedaba en el píxel 925 de una pantalla de 812. Ahora `.gt-hero.is-welcoming` se limita al alto visible (`100svh`), el botón va pegado al video y en amarillo mientras está en silencio, y con el teléfono acostado va encima del video. Tocar el video también activa el sonido; nunca lo silencia. Sigue apareciendo una vez por navegador (`smashgt.welcome.2027`).
+
+Comprobado con el bloqueo de audio simulado y toques reales a 375 × 812, 360 × 600, 812 × 375 y 1366 × 650. Falta confirmarlo en un iPhone físico.
+
 ## Podio por desbloquear al empezar la temporada — 1/ene/2027
 
 Pedido del dueño: la portada de 2027 se veía vacía mientras no hay clasificados. Diseño e implementación de Claude Code en `feat/podio-por-desbloquear`, sobre los componentes del podio.

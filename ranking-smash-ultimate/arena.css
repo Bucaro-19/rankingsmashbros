@@ -358,6 +358,8 @@ dialog > a { color: #ffe364; }
 
 
 .gt-hero.is-welcoming { position:relative; }
+/* The video and its controls always fit on the screen, whatever the height of the hero behind them. */
+.gt-hero.is-welcoming { height:calc(100vh - 120px); height:calc(100svh - 120px); min-height:300px; max-height:720px; overflow:hidden; }
 .gt-hero.is-welcoming > :not(.new-year-welcome) { visibility:hidden; }
 .new-year-welcome {
   position:absolute; inset:0; display:grid; grid-template-rows:minmax(0,1fr) auto;
@@ -370,6 +372,16 @@ dialog > a { color: #ffe364; }
   background:#0B0F1A; color:#F4F1EA; font:700 13px 'Archivo',sans-serif;
 }
 .new-year-actions button:focus-visible { outline:3px solid #FFD23F; outline-offset:3px; }
+.new-year-actions :is([data-welcome-start],.is-muted) { min-height:52px; padding:0 24px; border-color:#FFD23F; background:#FFD23F; color:#0B0F1A; font-size:16px; }
+@media (orientation:portrait) and (max-width:850px) {
+  .new-year-welcome { grid-template-rows:auto auto; align-content:center; gap:16px; }
+  .new-year-welcome video { height:auto; aspect-ratio:16/9; }
+}
+/* A phone on its side has no room under the picture: the control goes over it. */
+@media (max-height:500px) {
+  .gt-hero.is-welcoming { min-height:200px; }
+  .new-year-actions { position:absolute; top:0; right:0; z-index:1; }
+}
 
 /* Portada antes del primer corte: el #1 por desbloquear */
 .smash-redesign .hero-copy h1.is-question { line-height:.98; }

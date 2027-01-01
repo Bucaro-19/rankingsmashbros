@@ -16,6 +16,7 @@ export function play(panel) {
   hero.classList.add('is-welcoming');
   start.addEventListener('click', playWithSound);
   sound.addEventListener('click', toggleSound);
+  video.addEventListener('click', tapVideo);
   video.addEventListener('playing', onPlaying);
   video.addEventListener('waiting', waitForVideo);
   video.addEventListener('ended', finish);
@@ -67,6 +68,7 @@ export function play(panel) {
 
   function updateSoundLabel() {
     sound.textContent = video.muted ? 'Activar sonido' : 'Silenciar';
+    sound.className = video.muted ? 'is-muted' : '';
   }
 
   function playWithSound() {
@@ -83,6 +85,11 @@ export function play(panel) {
     updateSoundLabel();
   }
 
+  // On a phone the picture is the easiest target: a tap turns the sound on, never off.
+  function tapVideo() {
+    if (video.muted || !start.hidden) playWithSound();
+  }
+
   function closeIfHidden() {
     if (document.hidden) finish();
   }
@@ -94,6 +101,7 @@ export function play(panel) {
     const returnFocus = panel.contains(document.activeElement);
     start.removeEventListener('click', playWithSound);
     sound.removeEventListener('click', toggleSound);
+    video.removeEventListener('click', tapVideo);
     video.removeEventListener('playing', onPlaying);
     video.removeEventListener('waiting', waitForVideo);
     video.removeEventListener('ended', finish);
