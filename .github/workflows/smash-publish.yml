@@ -15,6 +15,9 @@ on:
     # Captura de cierre tras completar el 31 de diciembre.
     - cron: '23 6 1 1 *'
       timezone: 'America/Guatemala'
+    # Primer intento de la nueva temporada el mismo 1 de enero.
+    - cron: '23 8 1 1 *'
+      timezone: 'America/Guatemala'
 permissions:
   contents: read
   actions: read
@@ -31,7 +34,7 @@ jobs:
       github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
       (vars.SMASH_SYNC_ENABLED == 'true' &&
         ((vars.SMASH_RELEASE_MODE == 'testing' && github.event.schedule == '23 12 * * *') ||
-         ((vars.SMASH_RELEASE_MODE == 'weekly' || vars.SMASH_RELEASE_MODE == 'production') && (github.event.schedule == '0 0 * * 0' || github.event.schedule == '23 6 1 1 *')))))
+         ((vars.SMASH_RELEASE_MODE == 'weekly' || vars.SMASH_RELEASE_MODE == 'production') && (github.event.schedule == '0 0 * * 0' || github.event.schedule == '23 6 1 1 *' || github.event.schedule == '23 8 1 1 *')))))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

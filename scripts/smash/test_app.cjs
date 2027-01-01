@@ -160,9 +160,19 @@ test('all roster names resolve including DLC; local assets exist and aliases map
   assert.equal(char.asset('<script>'),null);
 });
 
+test('the calendar view opens at midnight in Guatemala even if the live cut is for the previous year', () => {
+  const season = vm.runInNewContext(helpers + '\nactiveSeason;');
+  assert.equal(season(2026, new Date('2027-01-01T05:59:59.999Z')), 2026);
+  assert.equal(season(2026, new Date('2027-01-01T06:00:00.000Z')), 2027);
+  assert.equal(season(2027, new Date('2027-01-01T06:00:00.000Z')), 2027);
+});
+
 test('first load selects Guatemala; a manual international selection survives refresh', async () => {
   const data=dualFixture(), controls=new Map();
-  const context=vm.createContext({AbortController,setTimeout,clearTimeout,
+  const FixtureDate = class extends Date {
+    constructor(...args) { super(...(args.length ? args : ['2026-10-01T12:00:00Z'])); }
+  };
+  const context=vm.createContext({AbortController,setTimeout,clearTimeout,Date:FixtureDate,
     document:{querySelector:selector=>{if(!controls.has(selector))controls.set(selector,{disabled:false,hidden:true,open:false});return controls.get(selector);}},
     fetch:async()=>({ok:true,json:async()=>structuredClone(data)})});
   vm.runInContext(helpers+'\nrender=()=>{};',context);
