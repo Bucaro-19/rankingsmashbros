@@ -1,5 +1,13 @@
 # Cuentas, ranking e historial — 7 de octubre de 2026, Guatemala
 
+## Bienvenida de la temporada 2027
+
+El hero reproduce la versión de 20 segundos que adjuntó el dueño con Eman en la segunda mitad. El archivo de publicación conserva los 1280 × 720, las 24 imágenes por segundo y la pista de audio original. El navegador empieza en silencio y ofrece «Activar sonido», «Silenciar» y «Saltar bienvenida». Con movimiento reducido se muestra un fotograma y un botón para iniciar el video.
+
+El navegador guarda `smashgt.welcome.2027` al abrir la bienvenida por primera vez. El reproductor, el fotograma y el video se solicitan después de verificar la temporada y la visibilidad del hero. Al cerrar se libera el video. Se conserva la transición de medianoche del PR #150.
+
+Verificado en Chrome a 375 y 1440 px con la medianoche simulada, tanto con reproducción automática como con movimiento reducido. El despliegue del 31/dic se ejecuta con `assets_only=true` tras verificar la CI. Dos pruebas del piloto de Legends 7 fijan el reloj del ejemplo a 2026 para conservar la misma validación en Python y PHP cuando el servidor de CI ya está en 2027 UTC.
+
 ## Cierre anual y selector de temporadas — 25/dic/2026
 
 El flujo de ranking programa dos ejecuciones el 1 de enero, a las 06:23 para el cierre y a las 08:23 para intentar el primer corte del nuevo año, en hora de Guatemala. Tras la medianoche, la primera ejecución que encuentre pendiente el cierre captura del 1/ene/2026 inclusive al 1/ene/2027 exclusivo. Usa el cálculo y la validación habitual para las dos vistas, publica el cierre y conserva una copia idéntica en `data/season-2026.json`. Un corte semanal de diciembre o un artefacto reanudado antes de la medianoche quedan fuera del archivo final. Un archivo confirmado no se sobrescribe.

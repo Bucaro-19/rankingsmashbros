@@ -355,3 +355,18 @@ dialog > a { color: #ffe364; }
 }
 .smash-redesign .gt-brand .gt-mono{display:none}.smash-redesign .gt-brand .gt-logo{display:block;height:28px;width:auto}
 @media (max-width:700px){.smash-redesign .gt-brand .gt-mono{display:block}}
+
+
+.gt-hero.is-welcoming { position:relative; }
+.gt-hero.is-welcoming > :not(.new-year-welcome) { visibility:hidden; }
+.new-year-welcome {
+  position:absolute; inset:0; display:grid; grid-template-rows:minmax(0,1fr) auto;
+  background:#0B0F1A; color:#F4F1EA;
+}
+.new-year-welcome video { display:block; width:100%; height:100%; min-height:0; object-fit:contain; }
+.new-year-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; padding:8px 12px; }
+.new-year-actions button {
+  min-height:44px; padding:0 12px; border:1px solid #9AA3B5;
+  background:#0B0F1A; color:#F4F1EA; font:700 13px 'Archivo',sans-serif;
+}
+.new-year-actions button:focus-visible { outline:3px solid #FFD23F; outline-offset:3px; }
