@@ -2,7 +2,9 @@
 
 ## Bienvenida de la temporada 2027
 
-El hero reproduce la versión de 20 segundos que adjuntó el dueño con Eman en la segunda mitad. El archivo de publicación conserva los 1280 × 720, las 24 imágenes por segundo y la pista de audio original. El navegador empieza en silencio y ofrece «Activar sonido», «Silenciar» y «Saltar bienvenida». Con movimiento reducido se muestra un fotograma y un botón para iniciar el video.
+El hero reproduce la versión de 20 segundos que adjuntó el dueño con Eman en la segunda mitad. El archivo de publicación conserva los 1280 × 720, las 24 imágenes por segundo y la pista de audio original. La bienvenida intenta reproducirse con sonido. Si el navegador exige un gesto, o si se prefiere movimiento reducido, muestra el fotograma con «Reproducir con sonido» y «Saltar bienvenida». Al quitar el silencio, el mismo clic vuelve a pedir la reproducción para que funcione en navegadores móviles.
+
+La corrección de audio se probó en Chrome con reproducción automática permitida y con bloqueo simulado en un móvil emulado. Se verificaron el toque para iniciar, silenciar, reactivar el sonido, cerrar al terminar y la visita siguiente.
 
 El navegador guarda `smashgt.welcome.2027` al abrir la bienvenida por primera vez. El reproductor, el fotograma y el video se solicitan después de verificar la temporada y la visibilidad del hero. Al cerrar se libera el video. Se conserva la transición de medianoche del PR #150.
 

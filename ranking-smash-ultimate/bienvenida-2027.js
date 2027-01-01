@@ -12,7 +12,6 @@ export function play(panel) {
   let active = true;
   let loadTimer;
 
-  video.muted = true;
   video.poster = `${MEDIA}.jpg?v=${MEDIA_VERSION}`;
   panel.hidden = false;
   hero.classList.add('is-welcoming');
@@ -34,14 +33,18 @@ export function play(panel) {
   }
 
   async function begin() {
+    video.muted = false;
+    sound.textContent = 'Silenciar';
     start.hidden = true;
     waitForVideo();
     if (!video.hasAttribute('src')) video.src = `${MEDIA}.mp4?v=${MEDIA_VERSION}`;
     try {
       await video.play();
+      clearTimeout(loadTimer);
     } catch {
       if (!active) return;
       clearTimeout(loadTimer);
+      sound.hidden = true;
       start.hidden = false;
     }
   }
@@ -52,9 +55,13 @@ export function play(panel) {
   }
 
   function toggleSound() {
-    video.muted = !video.muted;
-    sound.textContent = video.muted ? 'Activar sonido' : 'Silenciar';
-    sound.setAttribute('aria-pressed', String(!video.muted));
+    if (video.muted) {
+      // Mobile browsers can pause a video when it becomes audible. Retry directly in this click.
+      void begin();
+      return;
+    }
+    video.muted = true;
+    sound.textContent = 'Activar sonido';
   }
 
   function closeIfHidden() {
