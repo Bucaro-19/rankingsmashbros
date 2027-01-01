@@ -7,7 +7,6 @@ export function play(panel) {
   const video = panel.querySelector('video');
   const start = panel.querySelector('[data-welcome-start]');
   const sound = panel.querySelector('[data-welcome-sound]');
-  const skip = panel.querySelector('[data-welcome-skip]');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let active = true;
   let loadTimer;
@@ -15,8 +14,7 @@ export function play(panel) {
   video.poster = `${MEDIA}.jpg?v=${MEDIA_VERSION}`;
   panel.hidden = false;
   hero.classList.add('is-welcoming');
-  skip.addEventListener('click', finish);
-  start.addEventListener('click', begin);
+  start.addEventListener('click', playWithSound);
   sound.addEventListener('click', toggleSound);
   video.addEventListener('playing', onPlaying);
   video.addEventListener('waiting', waitForVideo);
@@ -25,28 +23,41 @@ export function play(panel) {
   document.addEventListener('visibilitychange', closeIfHidden);
 
   if (reducedMotion) start.hidden = false;
-  else void begin();
+  else void autoplay();
 
   function waitForVideo() {
     clearTimeout(loadTimer);
     loadTimer = setTimeout(finish, LOAD_TIMEOUT);
   }
 
-  async function begin() {
-    video.muted = false;
-    sound.textContent = 'Silenciar';
+  async function autoplay() {
+    try {
+      await begin(false);
+    } catch (error) {
+      if (!active) return;
+      if (error.name === 'NotAllowedError') {
+        await begin(true).catch(showStart);
+      } else {
+        showStart();
+      }
+    }
+  }
+
+  async function begin(muted) {
+    video.muted = muted;
+    updateSoundLabel();
     start.hidden = true;
     waitForVideo();
     if (!video.hasAttribute('src')) video.src = `${MEDIA}.mp4?v=${MEDIA_VERSION}`;
-    try {
-      await video.play();
-      clearTimeout(loadTimer);
-    } catch {
-      if (!active) return;
-      clearTimeout(loadTimer);
-      sound.hidden = true;
-      start.hidden = false;
-    }
+    await video.play();
+    clearTimeout(loadTimer);
+  }
+
+  function showStart() {
+    if (!active) return;
+    clearTimeout(loadTimer);
+    sound.hidden = true;
+    start.hidden = false;
   }
 
   function onPlaying() {
@@ -54,14 +65,22 @@ export function play(panel) {
     sound.hidden = false;
   }
 
+  function updateSoundLabel() {
+    sound.textContent = video.muted ? 'Activar sonido' : 'Silenciar';
+  }
+
+  function playWithSound() {
+    // Keep play() inside the click so mobile browsers can authorize audible playback.
+    void begin(false).catch(showStart);
+  }
+
   function toggleSound() {
     if (video.muted) {
-      // Mobile browsers can pause a video when it becomes audible. Retry directly in this click.
-      void begin();
+      playWithSound();
       return;
     }
     video.muted = true;
-    sound.textContent = 'Activar sonido';
+    updateSoundLabel();
   }
 
   function closeIfHidden() {
@@ -73,8 +92,7 @@ export function play(panel) {
     active = false;
     clearTimeout(loadTimer);
     const returnFocus = panel.contains(document.activeElement);
-    skip.removeEventListener('click', finish);
-    start.removeEventListener('click', begin);
+    start.removeEventListener('click', playWithSound);
     sound.removeEventListener('click', toggleSound);
     video.removeEventListener('playing', onPlaying);
     video.removeEventListener('waiting', waitForVideo);
